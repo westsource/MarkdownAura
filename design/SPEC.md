@@ -317,7 +317,7 @@ to heading:
 
 ### Outline
 
-- **Expanded by default**, 200px, resizable **160–360px** by dragging its left edge
+- **Expanded by default**, 200px, resizable **160–720px** by dragging its left edge
   (`--w-outline-min` / `--w-outline-max`), `ctrl alt O` to hide.
 - Two sections: heading tree (indented by `data-level`, headings of level 1–4 only),
   then a diagram list with engine badges.

@@ -1612,7 +1612,7 @@ Errors render inline with the line number instead of blanking the page.`
   (function () {
     const specs = [
       { sel: "#sidebarResizer", varName: "--w-sidebar", min: 180, max: 360, side: "left" },
-      { sel: "#outlineResizer", varName: "--w-outline", min: 160, max: 360, side: "right" },
+      { sel: "#outlineResizer", varName: "--w-outline", min: 160, max: 720, side: "right" },
     ];
     const read = (name, fallback) => {
       const value = parseFloat(getComputedStyle(document.documentElement).getPropertyValue(name));

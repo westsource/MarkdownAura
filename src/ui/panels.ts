@@ -43,7 +43,7 @@ const SPECS: PanelSpec[] = [
     minToken: "--w-outline-min",
     maxToken: "--w-outline-max",
     fallbackMin: 160,
-    fallbackMax: 360,
+    fallbackMax: 720,
     set: (px) => {
       state.outlineWidth = px;
     },

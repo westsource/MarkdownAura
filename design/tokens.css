@@ -120,7 +120,7 @@
   --w-sidebar-max: 640px;
   --w-outline: 200px;
   --w-outline-min: 160px;
-  --w-outline-max: 360px;
+  --w-outline-max: 720px;
 
   /* reading measure — --doc-size comes from settings, --zoom from the status bar;
      prose.css multiplies them, so neither can silently override the other.

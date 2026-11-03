@@ -69,7 +69,10 @@ for (const file of files) {
 console.log(`gitee: ${files.length} files attached to ${tag}`);
 
 async function ensureRelease() {
-  const res = await api(`/repos/${OWNER}/${NAME}/releases`, "GET");
+  /* Gitee pages releases oldest-first by default, so the newest tag is off the
+   * first page unless we ask for the whole list. Without this the create call
+   * fails with "该标签已经存在发行版" on a release that does exist. */
+  const res = await api(`/repos/${OWNER}/${NAME}/releases?per_page=100`, "GET");
   const list = Array.isArray(res) ? res : [];
   const existing = list.find((r) => r.tag_name === tag);
   if (existing) {
