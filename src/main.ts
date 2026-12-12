@@ -114,6 +114,25 @@ function applyLayout(): void {
     zoom: `${state.zoom}%`,
     zoomTitle: i18n.t("status.resetZoom"),
   });
+  syncDragBand();
+}
+
+/* The native drag gate (mac_drag.rs) needs the title bar's height in points; the DOM is the only
+   place that knows it — the `--h-title` token, zero while immersive hides the bar. Reported from
+   applyLayout (every chrome change lands there) and from the immersive toggle, deduped so the
+   frequent layout calls cost one invoke per actual change. CSS pixels are points here: the
+   webview is not page-zoomed (the reading zoom is a font-size variable), so the token's value is
+   the band's height on any display scale. */
+let lastDragBand = -1;
+function syncDragBand(): void {
+  if (!isMac) return;
+  const bar = document.querySelector<HTMLElement>(".titlebar");
+  const height = bar && getComputedStyle(bar).display !== "none"
+    ? parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--h-title")) || 0
+    : 0;
+  if (height === lastDragBand) return;
+  lastDragBand = height;
+  void ipc.setDragBand(height);
 }
 
 /**
@@ -1504,6 +1523,7 @@ async function boot(): Promise<void> {
   immersive.wire({
     onZoomReset: () => setZoom(100),
     onMeasureMenu: (anchor) => showMeasureMenu(anchor),
+    onChromeChange: syncDragBand,
   });
 
   // Diagram card and code-block buttons are delegated: both are recreated on every render, so
@@ -1579,20 +1599,15 @@ async function boot(): Promise<void> {
   $("#winMax").addEventListener("click", () => void win.toggleMaximize());
   $("#winClose").addEventListener("click", () => void win.close());
 
-  /* macOS titlebar drag: Tauri's own drag-region script invokes start_dragging over the async
-     IPC, and by then the mousedown is no longer the app's current event — the drag never starts.
-     Calling startDragging from our own mousedown handler keeps the event current; the window's
-     movableByWindowBackground flag (lib.rs) lets tao honour it. Only the bar's own surface drags:
-     buttons, tabs and inputs keep their clicks, exactly like the drag-region script's rule. */
+  /* macOS titlebar drag is native (mac_drag.rs): tao's sendEvent starts it synchronously while
+     the mousedown is still the current event, gated to the title bar band so the rendered
+     content never drags the window. Tauri's own drag-region script cannot do this — its
+     start_dragging crosses the async IPC and arrives after the event is gone — so the attribute
+     is removed on macOS and the band height is reported instead (syncDragBand). Buttons, tabs
+     and inputs keep their clicks: they sit inside the band, but the webview sees the mousedown
+     normally because the native gate only decides whether the *window* moves. */
   if (isMac) {
-    const titlebar = document.querySelector<HTMLElement>(".titlebar");
-    titlebar?.addEventListener("mousedown", (event) => {
-      if (event.button !== 0 || event.detail !== 1) return;
-      const target = event.target as HTMLElement;
-      if (target.closest("button, .tab, input, a, select, textarea, [role='tab']")) return;
-      event.preventDefault();
-      void win.startDragging();
-    });
+    document.querySelector(".titlebar")?.removeAttribute("data-tauri-drag-region");
   }
 
   /* Quitting with unsaved work asks first (SPEC §12) — the same sheet, because a buffer that is not in

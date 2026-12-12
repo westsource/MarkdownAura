@@ -7,6 +7,8 @@ mod emphasis;
 mod engines;
 mod error;
 mod fs_ops;
+#[cfg(target_os = "macos")]
+mod mac_drag;
 mod markdown;
 mod session;
 mod trail;
@@ -193,13 +195,16 @@ pub fn run() {
             // IPC, and by the time `start_dragging` runs on the main thread the original mousedown
             // is no longer NSApp.currentEvent — performWindowDragWithEvent then has nothing to
             // track. tao's NSWindow subclass starts the drag synchronously inside sendEvent when
-            // movableByWindowBackground is set; the frontend's titlebar mousedown handler
-            // (main.ts) calls startDragging while the event is still current, and this flag lets
-            // the window itself honour it.
+            // movableByWindowBackground is set, so the flag stays — but on its own it drags the
+            // window from *any* left mouse-down, the rendered content included. mac_drag gates it
+            // to the title bar band (mac_drag.rs).
             #[cfg(target_os = "macos")]
             {
                 let ns_window = window.ns_window()? as *mut objc2_app_kit::NSWindow;
-                unsafe { (*ns_window).setMovableByWindowBackground(true) };
+                unsafe {
+                    (*ns_window).setMovableByWindowBackground(true);
+                    mac_drag::install(ns_window);
+                }
 
                 // The builder's traffic_light_position inset is re-applied by tao/wry on redraw,
                 // but AppKit re-lays the titlebar container on resize and the buttons drift back
@@ -286,6 +291,7 @@ pub fn run() {
             commands::diag_status,
             commands::open_log_folder,
             commands::frontend_ready,
+            commands::set_drag_band,
         ])
         .build(tauri::generate_context!())
         .expect("MarkdownAura failed to start")

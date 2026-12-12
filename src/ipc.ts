@@ -331,6 +331,10 @@ export const startupTarget = () => call<StartupInfo>("startup_target");
 /** macOS only: tells Rust the OPEN_EVENT listener is mounted, so Finder open events emit directly
  *  instead of buffering. A no-op command elsewhere — the invoke is still made, so boot has one path. */
 export const frontendReady = () => call<void>("frontend_ready");
+/** macOS only: the title bar's height in CSS pixels — the band the native drag gate allows the
+ *  window to move from (mac_drag.rs). Zero while immersive hides the bar. A no-op command
+ *  elsewhere — the invoke is still made, so the callers have one path. */
+export const setDragBand = (height: number) => call<void>("set_drag_band", { height });
 export const noteRecent = (entry: string) => call<string[]>("note_recent", { entry });
 
 // ---------------------------------------------------------------- the reading trail

@@ -96,8 +96,10 @@ The geometry a session remembers is honoured only while it still fits the deskto
 instead — and a minimised window never overwrites the remembered rect in the first place (IMPL §6).
 
 Everything inside the title bar except the drag surface needs
-`-webkit-app-region: no-drag` (already in `components.css`). Three chrome heights are
-tokens (`--h-title`, `--h-toolbar`, `--h-status`) and must never grow.
+`-webkit-app-region: no-drag` (already in `components.css`). On macOS the drag is native and
+synchronous, gated to the title bar's height so the rendered content never moves the window
+(IMPL §8, `mac_drag.rs`); the `no-drag` list still names the controls there. Three chrome heights
+are tokens (`--h-title`, `--h-toolbar`, `--h-status`) and must never grow.
 
 ## 3. Layout regions
 

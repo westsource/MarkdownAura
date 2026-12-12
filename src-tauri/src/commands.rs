@@ -529,6 +529,18 @@ pub fn frontend_ready(state: State<'_, AppState>) {
     let _ = state;
 }
 
+/// The title bar's height in CSS pixels, reported by the frontend at boot and whenever the
+/// chrome changes (immersive hides the bar: the band goes to zero). macOS only — it feeds the
+/// drag gate in `mac_drag.rs`; elsewhere the command is a no-op so the frontend has one path.
+/// Sync: one atomic store, no I/O.
+#[tauri::command]
+pub fn set_drag_band(height: f64) {
+    #[cfg(target_os = "macos")]
+    crate::mac_drag::set_band(height);
+    #[cfg(not(target_os = "macos"))]
+    let _ = height;
+}
+
 /// Record the folder the user opened so `recent` has something to use — for the empty state's
 /// links, `ctrl shift P`, and the folder `restoreSession` reopens on the next launch.
 #[tauri::command]

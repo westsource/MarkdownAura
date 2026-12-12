@@ -30,7 +30,10 @@ html, body {
   overflow: hidden;
 }
 
-/* Tauri: decorations=false, this row is draggable. On macOS the native traffic lights overlay
+/* Tauri: decorations=false, this row is draggable. On Windows/Linux the drag is the
+   `-webkit-app-region` below (Tauri's drag-region script); on macOS it is native and synchronous
+   (mac_drag.rs), gated to this row's height — the `data-tauri-drag-region` attribute is removed
+   there at boot because its async IPC cannot start a drag. The native traffic lights overlay
    the same row (TitleBarStyle::Overlay, lib.rs): the row keeps its height, the brand shifts right
    past the lights, and the hand-drawn min/max/close buttons are hidden — the lights are the
    controls there. `html.platform-mac` is set by main.ts at boot. */

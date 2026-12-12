@@ -189,9 +189,9 @@ throw and the settings panel silently refused to open.
 
 ### Commands (frontend → Rust)
 
-Twenty-nine commands, all registered in `lib.rs`. All are `async` — except `startup_target`,
-`data_directory`, `default_app_status` and `set_log_level`, which are pure reads of state or of a
-path — and the filesystem-heavy ones
+Thirty-one commands, all registered in `lib.rs`. All are `async` — except `startup_target`,
+`data_directory`, `default_app_status`, `set_log_level`, `frontend_ready` and `set_drag_band`,
+which are pure reads or writes of state or of a path — and the filesystem-heavy ones
 (`open_folder`, `read_dir`, `resolve_target`, `read_file`, `save_doc`, `render_doc`, `render_text`,
 `reveal_in_explorer`, `link_target`, `session_load`, `session_save`, `engine_status`, `note_recent`,
 `trail_list`, `trail_note`, `trail_position`, `trail_clear`, `set_default_app`, `log_event`,
@@ -283,6 +283,15 @@ path).
 // -> where the app keeps its state (`%APPDATA%/MarkdownAura`). Sync, like `startup_target`: it is a
 //    path computation, not I/O. The About sheet shows it and opens it with `reveal_in_explorer`,
 //    which until then had been implemented and unused since the first pass.
+
+#[tauri::command] fn frontend_ready();
+// -> macOS only: the OPEN_EVENT listener is mounted, so Finder open events emit directly instead
+//    of buffering (§8). Sync: one mutex flag. A no-op elsewhere, so boot has one path.
+
+#[tauri::command] fn set_drag_band(height: f64);
+// -> macOS only: the title bar's height in CSS pixels, the band the native drag gate allows the
+//    window to move from (§8, mac_drag.rs). Reported at boot and on every chrome change; zero
+//    while immersive hides the bar. Sync: one atomic store. A no-op elsewhere.
 
 // --- the reading trail (SPEC §5) ---
 #[tauri::command] async fn trail_list() -> Result<Vec<EntryView>>;
@@ -984,6 +993,19 @@ The window is built in `lib.rs` (`WebviewWindowBuilder`); `tauri.conf.json` carr
 `additional_browser_args` at runtime (§1 and SPEC §2 explain why: `--no-sandbox` is needed
 on restricted sessions and must never be a default). Settings: 1200×800, min 720×480,
 centred, `decorations: false`, `drag_and_drop(true)`. `transparent` is not set.
+
+- **macOS window drag is native and gated to the title bar** (`mac_drag.rs`). tao's `TaoWindow`
+  overrides `sendEvent:` and, while `movableByWindowBackground` is set, starts a window drag on
+  *every* left mouse-down — the rendered content included, so selecting text or panning a diagram
+  moved the whole window (reported 2026-12-12). The flag cannot simply be dropped: the frontend's
+  `startDragging` crosses the async IPC and arrives after the mouse-down is no longer
+  `NSApp.currentEvent`, so the drag never starts — the reason the flag was added. The fix keeps the
+  flag (the drag stays synchronous, inside `sendEvent:`) and re-classes the window into a one-method
+  subclass: a left mouse-down below the title bar band is handed to tao with the flag temporarily
+  off, then restored before the event reaches the webview. The band is the `--h-title` token in
+  points, reported by `set_drag_band` at boot and on every chrome change — immersive hides the bar,
+  the band goes to zero, nothing drags. On macOS the `data-tauri-drag-region` attribute is removed
+  at boot (its async path cannot work there); Windows/Linux keep Tauri's drag-region script.
 
 - `bundle.licenseFile` (`../LICENSE`) puts the MIT text on the installer's licence page, and
   `bundle.resources` ships `LICENSE` and `THIRD-PARTY.md` next to the installed executable. The map's

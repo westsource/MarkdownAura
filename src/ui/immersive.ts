@@ -23,6 +23,8 @@ export interface ImmersiveHooks {
   onZoomReset: () => void;
   /** Opens the reading-width menu anchored to the chip, so the document stays visible. */
   onMeasureMenu: (anchor: HTMLElement) => void;
+  /** The chrome changed: the native drag band follows the title bar's visibility (mac_drag.rs). */
+  onChromeChange: () => void;
 }
 
 let on = false;
@@ -52,6 +54,7 @@ export function setReadingLabels(reading: {
 export function set(next: boolean): void {
   on = next;
   $("#win").classList.toggle("immersive", on);
+  hooks?.onChromeChange();
 
   if (on) {
     const tab = activeTab();
