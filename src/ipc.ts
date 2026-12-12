@@ -126,8 +126,8 @@ export interface Heading {
 
 export interface DiagramBlock {
   id: string;
-  /** Normalised by the Rust side: a `graphviz` fence arrives as `dot`. */
-  lang: "mermaid" | "dot" | "d2";
+  /** Normalised by the Rust side: a `graphviz` fence arrives as `dot`, `puml` as `plantuml`. */
+  lang: "mermaid" | "dot" | "d2" | "plantuml";
   source: string;
   line: number;
 }

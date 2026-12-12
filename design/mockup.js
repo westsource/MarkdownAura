@@ -11,13 +11,13 @@
   const DOCS = {
     "README.md": `# MarkdownAura
 
-A small, fast markdown viewer for Windows — mermaid, dot and d2 diagrams render locally, with zero network calls.
+A small, fast markdown viewer for Windows — mermaid, dot, d2 and plantuml diagrams render locally, with zero network calls.
 
 ## Why another viewer
 
 Most markdown tools are editors first. MarkdownAura is a *reader*: point it at a folder, get instant preview with rendered diagrams, and keep the chrome out of the way.
 
-All three engines run as WASM inside WebView2 — offline, private, and fast enough that render time is worth showing in the status bar.
+All four engines run as WASM inside WebView2 — offline, private, and fast enough that render time is worth showing in the status bar.
 
 ## Pipeline
 
@@ -35,6 +35,7 @@ flowchart LR
 | mermaid | flowchart, sequence, er | 29 KB entry + chunks on demand | ESM build, code-split per diagram type |
 | dot | graphviz digraph | ~0.9 MB | \`@hpcc-js/wasm-graphviz\` |
 | d2 | d2 sketch | ~11 MB | opt-in, by far the heaviest |
+| plantuml | sequence, class, activity, gantt | ~5 MB | official TeaVM build, bundled |
 
 Fenced blocks become cards — click to open the viewer, copy the source, or export SVG. Render errors stay inline with file and line, so a broken block never blanks the page.
 
@@ -66,7 +67,7 @@ MIT`,
 
     "architecture.md": `# Architecture
 
-Rust core, WebView2 shell, three WASM engines. Nothing talks to the network.
+Rust core, WebView2 shell, four WASM engines. Nothing talks to the network.
 
 ## Layers
 
@@ -91,6 +92,7 @@ engines: {
   mermaid
   graphviz
   d2
+  plantuml
 }
 app.core -> engines: render
 \`\`\`
@@ -139,7 +141,7 @@ Click any diagram card to open it full size. Scroll to zoom, drag to pan, \`esc\
 First release.
 
 - Markdown rendering with GFM tables, task lists and footnotes
-- mermaid, dot and d2 diagram cards
+- mermaid, dot, d2 and plantuml diagram cards
 - Folder watching with debounced re-render
 - Light and dark themes
 - Split view with synced scrolling
@@ -181,6 +183,13 @@ render: {
   svg
 }
 md -> render
+\`\`\`
+
+\`\`\`plantuml
+@startuml
+Alice -> Bob: hello
+Bob --> Alice: hi
+@enduml
 \`\`\`
 
 ## A broken block
@@ -304,10 +313,20 @@ Errors render inline with the line number instead of blanking the page.`
       <g fill="var(--ac-bg)" stroke="var(--ac)" stroke-width="0.75"><rect x="24" y="42" width="132" height="24" rx="5"/><rect x="24" y="72" width="132" height="24" rx="5"/><rect x="264" y="50" width="132" height="20" rx="5"/><rect x="264" y="74" width="132" height="20" rx="5"/></g>
       <g fill="var(--tx)" font-size="11.5" font-family="var(--font-sans)" text-anchor="middle"><text x="90" y="54" dominant-baseline="central">frontmatter</text><text x="90" y="84" dominant-baseline="central">body</text><text x="330" y="60" dominant-baseline="central">html</text><text x="330" y="84" dominant-baseline="central">svg</text></g>
       <g stroke="var(--tx-2)" stroke-width="1.1" fill="none" marker-end="url(#ay)"><path d="M170 60h80"/></g>
+    </svg>`,
+
+    "plantuml:sequence": `<svg viewBox="0 0 320 150" role="img" aria-label="plantuml sequence diagram">
+      <defs><marker id="ap" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M2 1.5L8.5 5L2 8.5" fill="none" stroke="var(--tx-2)" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></marker></defs>
+      <g fill="var(--ac-bg)" stroke="var(--ac)" stroke-width="0.75"><rect x="20" y="10" width="70" height="26" rx="4"/><rect x="220" y="10" width="70" height="26" rx="4"/></g>
+      <g fill="var(--tx)" font-size="11.5" font-family="var(--font-sans)" text-anchor="middle"><text x="55" y="24" dominant-baseline="central">Alice</text><text x="255" y="24" dominant-baseline="central">Bob</text></g>
+      <g stroke="var(--line-3)" stroke-width="0.75" stroke-dasharray="3 3"><path d="M55 36v100"/><path d="M255 36v100"/></g>
+      <g stroke="var(--tx-2)" stroke-width="1.1" fill="none" marker-end="url(#ap)"><path d="M55 60h200"/></g>
+      <g stroke="var(--tx-2)" stroke-width="1.1" fill="none" stroke-dasharray="4 3" marker-end="url(#ap)"><path d="M255 96h-200"/></g>
+      <g fill="var(--tx)" font-size="11" font-family="var(--font-sans)" text-anchor="middle"><text x="155" y="52">hello</text><text x="155" y="88">hi</text></g>
     </svg>`
   };
 
-  const ENGINE_LABEL = { mermaid: "mermaid.js", dot: "graphviz-wasm", d2: "d2-wasm" };
+  const ENGINE_LABEL = { mermaid: "mermaid.js", dot: "graphviz-wasm", d2: "d2-wasm", plantuml: "plantuml (TeaVM)" };
 
   /* ===================== tiny markdown renderer =====================
      Deliberately minimal, and a stand-in: the real app parses in Rust with pulldown-cmark
@@ -357,6 +376,7 @@ Errors render inline with the line number instead of blanking the page.`
     if (lang === "mermaid") return DIAGRAMS[code.includes("sequenceDiagram") ? "mermaid:sequence" : "mermaid:flowchart"];
     if (lang === "dot") return DIAGRAMS[code.includes("rankdir=LR") ? "dot:lr" : "dot:digraph"];
     if (lang === "d2") return DIAGRAMS[code.includes("direction: right") ? "d2:md" : "d2:app"];
+    if (lang === "plantuml") return DIAGRAMS["plantuml:sequence"];
     return null;
   }
 
@@ -389,7 +409,7 @@ Errors render inline with the line number instead of blanking the page.`
         const code = lines.slice(start, j).join("\n");
         const lineNo = lineOffset ? lineOffset + start : start + 1;
 
-        if (["mermaid", "dot", "d2"].includes(lang)) {
+        if (["mermaid", "dot", "d2", "plantuml"].includes(lang)) {
           const svg = diagramSvg(lang, code);
           const id = "d" + diagrams.length;
           const title = (code.match(/^\s*(?:flowchart|graph|digraph|sequenceDiagram)\s*(\w+)?/) || [])[0] || lang + " diagram";
@@ -1398,6 +1418,7 @@ Errors render inline with the line number instead of blanking the page.`
     { lang: "mermaid", note: "", code: "flowchart LR\n  A --> B" },
     { lang: "dot", note: "", code: "digraph {\n  a -> b\n}" },
     { lang: "d2", note: "bundled (~11.5 MB)", code: "direction: right\nx -> y" },
+    { lang: "plantuml", note: "bundled (~5 MB)", code: "@startuml\nAlice -> Bob: hello\n@enduml" },
   ];
 
   function renderHelp() {
@@ -1458,6 +1479,9 @@ Errors render inline with the line number instead of blanking the page.`
         + `<span class="state-ok">bundled</span></div>`
       + `<div class="form-row"><span class="badge d2">d2</span>`
         + `<div class="grow form-sub" style="margin:0">11 MB, wasm inlined in its chunk</div>`
+        + `<span class="state-ok">bundled</span></div>`
+      + `<div class="form-row"><span class="badge plantuml">plantuml</span>`
+        + `<div class="grow form-sub" style="margin:0">~5 MB, official TeaVM build</div>`
         + `<span class="state-ok">bundled</span></div>`
 
       + `<div class="section-head">files</div>`

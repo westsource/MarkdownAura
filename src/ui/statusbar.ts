@@ -6,7 +6,7 @@
  *   loading (amber)  the module is being parsed
  *   ready   (green)
  *   failed  (red)
- * `off` and `failed` are not the same thing and must not share a colour (SPEC §3). All three engines
+ * `off` and `failed` are not the same thing and must not share a colour (SPEC §3). All four engines
  * ship in the bundle, so no dot can mean "you have not installed this" any more.
  *
  * Every label here is generated, never in the shell markup, so a language change re-renders it
@@ -16,7 +16,7 @@ import { num, t } from "../i18n";
 import type { EngineInfo } from "../ipc";
 import { $, $$ } from "./dom";
 import { engineState } from "../render/engines";
-import type { EngineId } from "../render/types";
+import { isEngineId, type EngineId } from "../render/types";
 
 export function setStatus(
   tab: { file: string; words: number; encoding: string; truncated: boolean } | null,
@@ -107,7 +107,7 @@ function dotClass(id: EngineId): string {
 export function refreshEngineDots(): void {
   $$(".statusbar .cluster").forEach((cluster) => {
     const id = cluster.id.replace(/^eng-/, "");
-    if (id !== "mermaid" && id !== "dot" && id !== "d2") return;
+    if (!isEngineId(id)) return;
     const dot = cluster.querySelector(".dot");
     if (!dot) return;
     dot.className = `dot ${dotClass(id)}`;

@@ -85,6 +85,7 @@ app: MarkdownAura {
     mermaid
     graphviz
     d2
+    plantuml
   }
 }
 
@@ -92,6 +93,21 @@ reader -> app.ui: opens a folder
 app.ui -> app.rust: invoke
 app.rust -> app.engines: fenced block
 app.engines -> app.ui: svg
+```
+
+And the same conversation as a PlantUML sequence diagram (` ```plantuml `, or the short ` ```puml `):
+
+```plantuml
+@startuml
+actor Reader
+participant "MarkdownAura" as App
+participant "Engine" as Eng
+
+Reader -> App: open a folder
+App -> Eng: fenced block
+Eng --> App: svg
+App --> Reader: rendered card
+@enduml
 ```
 
 ## Code and formulas

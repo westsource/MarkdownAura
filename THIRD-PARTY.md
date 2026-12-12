@@ -13,6 +13,7 @@ installed `node_modules`: do not edit it by hand, and re-run the generator when 
 | `mermaid` | 12.0.0 | MIT | Copyright (c) 2014 - 2022 Knut Sveidqvist |
 | `@hpcc-js/wasm-graphviz` | 1.29.2 | Apache-2.0 | — |
 | `@d2lang/d2` | 0.1.34 | MPL-2.0 | Copyright 2022 Terrastruct Inc. |
+| `@plantuml/core` | 1.2026.10 | MIT | Copyright 2009-2024, Arnaud Roques |
 
 The mermaid ESM build is code-split: the entry plus the chunks for the diagram types actually used
 are bundled, and the rest ship in the installer as chunks (`SPEC.md` §4).
@@ -33,6 +34,7 @@ licence text is `node_modules/@d2lang/d2/LICENSE.txt` in the source tree.
 | `@d2lang/d2` | 0.1.34 | MPL-2.0 | Copyright 2022 Terrastruct Inc. |
 | `@hpcc-js/wasm-graphviz` | 1.29.2 | Apache-2.0 | — |
 | `@lezer/highlight` | 1.2.5 | MIT | Copyright (C) 2018 by Marijn Haverbeke <marijn@haverbeke.berlin> and others |
+| `@plantuml/core` | 1.2026.10 | MIT | Copyright 2009-2024, Arnaud Roques |
 | `@tauri-apps/api` | 2.12.1 | Apache-2.0 OR MIT | — |
 | `@tauri-apps/plugin-dialog` | 2.8.1 | MIT OR Apache-2.0 | — |
 | `@tauri-apps/plugin-opener` | 2.7.0 | MIT OR Apache-2.0 | — |

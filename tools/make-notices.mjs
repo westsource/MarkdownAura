@@ -9,7 +9,7 @@
  * wrong if the toolchain says it is.
  *
  * Only what *ships* is listed: the frontend's runtime dependencies (devDependencies never reach the
- * bundle) and every crate in the default dependency graph. All three diagram engines ship bundled, so
+ * bundle) and every crate in the default dependency graph. All four diagram engines ship bundled, so
  * there is no "downloaded later" section any more; d2 is called out in its own sentence because it is
  * the one MPL-2.0 component and that licence has an obligation the others do not.
  */
@@ -103,7 +103,7 @@ installed \`node_modules\`: do not edit it by hand, and re-run the generator whe
 
 | component | version | licence | copyright |
 |---|---|---|---|
-${["mermaid", "@hpcc-js/wasm-graphviz", "@d2lang/d2"]
+${["mermaid", "@hpcc-js/wasm-graphviz", "@d2lang/d2", "@plantuml/core"]
   .map((name) => frontend.find((d) => d.name === name))
   .map((e) => row([`\`${e.name}\``, e.version, e.license, optional(e.holder)]))
   .join("\n")}

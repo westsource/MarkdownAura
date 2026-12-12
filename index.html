@@ -107,7 +107,7 @@
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M4 6.5h6.5l2 2.5H20v9H4z"/><path d="M12 3v6M9.5 6.5L12 9l2.5-2.5"/></svg>
         </div>
         <h1 data-i18n="empty.title">Drop a folder or .md file here</h1>
-        <p data-i18n="empty.subtitle">mermaid · dot · d2 render locally — no network needed, no telemetry</p>
+        <p data-i18n="empty.subtitle">mermaid · dot · d2 · plantuml render locally — no network needed, no telemetry</p>
         <div class="actions">
           <button class="primary-btn" id="emptyOpenFolder" data-i18n="empty.openFolder">open folder</button>
           <button class="ghost-btn" id="emptyOpenFile" data-i18n="empty.openFile">open file</button>
@@ -261,7 +261,7 @@
             </div>
           </div>
           <div class="sheet-foot">
-            <span data-i18n="help.licences">engines — mermaid (MIT) · graphviz (Apache-2.0) · d2 (MPL-2.0)</span>
+            <span data-i18n="help.licences">engines — mermaid (MIT) · graphviz (Apache-2.0) · d2 (MPL-2.0) · plantuml (MIT)</span>
             <div class="spacer"></div>
             <span id="helpVersion">MarkdownAura</span>
           </div>
@@ -305,6 +305,7 @@
                 <div class="row"><span class="k" data-i18n="about.k.engines">engines</span><span class="v"><span class="badge mermaid">mermaid</span>mermaid.js 12<span class="lic">MIT</span></span></div>
                 <div class="row"><span class="k"></span><span class="v"><span class="badge dot">dot</span>graphviz · @hpcc-js/wasm-graphviz<span class="lic">Apache-2.0</span></span></div>
                 <div class="row"><span class="k"></span><span class="v"><span class="badge d2">d2</span><span data-i18n="about.d2Note">bundled — wasm inlined (~11.5 MB)</span><span class="lic">MPL-2.0</span></span></div>
+                <div class="row"><span class="k"></span><span class="v"><span class="badge plantuml">plantuml</span><span data-i18n="about.plantumlNote">official TeaVM build — bundled (~5 MB)</span><span class="lic">MIT</span></span></div>
                 <div class="row"><span class="k" data-i18n="about.k.editor">editor</span><span class="v"><span class="badge editor">edit</span><span data-i18n="about.editorNote">CodeMirror 6 — loaded on demand, ~0.5 MB minified (167 KB gzip)</span><span class="lic">MIT</span></span></div>
                 <div class="row"><span class="k" data-i18n="about.k.data">data</span><span class="v"><span class="about-path" id="aboutDataPath">—</span><button class="ghost-btn about-open" id="aboutReveal" data-i18n="about.reveal">open</button></span></div>
                 <!-- Diagnostics (IMPL.md §13.8). The log row mirrors the data row; the unclean row
@@ -351,6 +352,7 @@
     <span class="cluster" id="eng-mermaid" title="mermaid engine"><span class="dot off"></span>mermaid</span>
     <span class="cluster" id="eng-dot" title="graphviz engine"><span class="dot off"></span>dot</span>
     <span class="cluster" id="eng-d2" title="d2 engine"><span class="dot off"></span>d2</span>
+    <span class="cluster" id="eng-plantuml" title="plantuml engine"><span class="dot off"></span>plantuml</span>
     <span id="stRender">rendered in 0 ms</span>
     <button id="stUpdate" class="status-chip update" hidden title="update available"
       ><span class="dot"></span><span id="stUpdateLabel">v0.0.0</span></button>

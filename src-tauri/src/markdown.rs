@@ -29,6 +29,9 @@ fn diagram_lang(info: &str) -> Option<&'static str> {
         // should say the engine's name either way.
         "graphviz" => Some("dot"),
         "d2" => Some("d2"),
+        // ```puml is the common short fence for PlantUML, like ```graphviz for dot.
+        "plantuml" => Some("plantuml"),
+        "puml" => Some("plantuml"),
         _ => None,
     }
 }
@@ -698,6 +701,12 @@ mod tests {
     fn graphviz_is_an_alias_for_dot() {
         let doc = render("```graphviz\ndigraph { a -> b }\n```\n");
         assert_eq!(doc.diagrams[0].lang, "dot");
+    }
+
+    #[test]
+    fn puml_is_an_alias_for_plantuml() {
+        let doc = render("```puml\n@startuml\nAlice -> Bob: hi\n@enduml\n```\n");
+        assert_eq!(doc.diagrams[0].lang, "plantuml");
     }
 
     #[test]

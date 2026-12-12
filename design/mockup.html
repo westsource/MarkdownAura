@@ -116,7 +116,7 @@
           <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"><path d="M4 6.5h6.5l2 2.5H20v9H4z"/><path d="M12 3v6M9.5 6.5L12 9l2.5-2.5"/></svg>
         </div>
         <h1>Drop a folder or .md file here</h1>
-        <p>mermaid · dot · d2 render locally — no network, no telemetry</p>
+        <p>mermaid · dot · d2 · plantuml render locally — no network, no telemetry</p>
         <div class="actions">
           <button class="primary-btn">open folder</button>
           <button class="ghost-btn">open file</button>
@@ -228,7 +228,7 @@
             </div>
           </div>
           <div class="sheet-foot">
-            <span>engines — mermaid (MIT) · graphviz (Apache-2.0) · d2 (MPL-2.0)</span>
+            <span>engines — mermaid (MIT) · graphviz (Apache-2.0) · d2 (MPL-2.0) · plantuml (MIT)</span>
             <div class="spacer"></div>
             <span>MarkdownAura 1.2.0</span>
           </div>
@@ -268,6 +268,7 @@
                 <div class="row"><span class="k">引擎</span><span class="v"><span class="badge mermaid">mermaid</span>mermaid.js 12<span class="lic">MIT</span></span></div>
                 <div class="row"><span class="k"></span><span class="v"><span class="badge dot">dot</span>graphviz · @hpcc-js/wasm-graphviz<span class="lic">Apache-2.0</span></span></div>
                 <div class="row"><span class="k"></span><span class="v"><span class="badge d2">d2</span>已内置 — wasm 内联（约 11.5 MB）<span class="lic">MPL-2.0</span></span></div>
+                <div class="row"><span class="k"></span><span class="v"><span class="badge plantuml">plantuml</span>官方 TeaVM 构建 — 已内置（约 5 MB）<span class="lic">MIT</span></span></div>
                 <div class="row"><span class="k">编辑器</span><span class="v"><span class="badge editor">edit</span>CodeMirror 6 — 按需加载，约 0.5 MB（gzip 167 KB）<span class="lic">MIT</span></span></div>
                 <div class="row"><span class="k">数据</span><span class="v"><span class="about-path">%APPDATA%\MarkdownAura</span><button class="ghost-btn about-open" id="aboutReveal">打开</button></span></div>
               </div>
@@ -357,6 +358,7 @@
     <span class="cluster" id="eng-mermaid" title="mermaid engine"><span class="dot off"></span>mermaid</span>
     <span class="cluster" id="eng-dot" title="graphviz engine"><span class="dot off"></span>dot</span>
     <span class="cluster" id="eng-d2" title="d2 engine"><span class="dot off"></span>d2</span>
+    <span class="cluster" id="eng-plantuml" title="plantuml engine"><span class="dot off"></span>plantuml</span>
     <span id="stRender">rendered in 0 ms</span>
     <button id="stUpdate" class="status-chip update" hidden title="update available"
       ><span class="dot"></span><span id="stUpdateLabel">v0.0.0</span></button>

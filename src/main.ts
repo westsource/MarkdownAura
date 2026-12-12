@@ -1605,9 +1605,29 @@ async function boot(): Promise<void> {
      start_dragging crosses the async IPC and arrives after the event is gone — so the attribute
      is removed on macOS and the band height is reported instead (syncDragBand). Buttons, tabs
      and inputs keep their clicks: they sit inside the band, but the webview sees the mousedown
-     normally because the native gate only decides whether the *window* moves. */
+     normally because the native gate only decides whether the *window* moves.
+
+     Double-click maximizes, the system title-bar behaviour. Like Tauri's own script, macOS
+     toggles on *mouseup* and only when the cursor has not moved since the second mousedown —
+     a double-click that turns into a drag must move the window, not maximize it. The toggle
+     itself is async-safe: maximize needs no current event, unlike the drag. */
   if (isMac) {
-    document.querySelector(".titlebar")?.removeAttribute("data-tauri-drag-region");
+    const titlebar = document.querySelector<HTMLElement>(".titlebar");
+    titlebar?.removeAttribute("data-tauri-drag-region");
+    let downX = 0;
+    let downY = 0;
+    const controls = "button, .tab, input, a, select, textarea, [role='tab']";
+    titlebar?.addEventListener("mousedown", (event) => {
+      if (event.button !== 0 || event.detail !== 2) return;
+      downX = event.clientX;
+      downY = event.clientY;
+    });
+    titlebar?.addEventListener("mouseup", (event) => {
+      if (event.button !== 0 || event.detail !== 2) return;
+      if (event.clientX !== downX || event.clientY !== downY) return;
+      if (!(event.target instanceof HTMLElement) || event.target.closest(controls)) return;
+      void win.toggleMaximize();
+    });
   }
 
   /* Quitting with unsaved work asks first (SPEC §12) — the same sheet, because a buffer that is not in

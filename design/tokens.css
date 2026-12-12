@@ -41,6 +41,7 @@
   --eng-mermaid: #3c3489;  --eng-mermaid-bg: #eeedfe;
   --eng-dot: #085041;      --eng-dot-bg: #e1f5ee;
   --eng-d2: #854f0b;       --eng-d2-bg: #faeeda;
+  --eng-plantuml: #9c2b2e; --eng-plantuml-bg: #fbe9e7;
 
   /* code token colours (SPEC §13)
      A code palette is its own system — nine values that have to work together inside a tinted
@@ -174,6 +175,7 @@
   --eng-mermaid: #cecbf6;  --eng-mermaid-bg: rgba(206, 203, 246, .13);
   --eng-dot: #9fe1cb;      --eng-dot-bg: rgba(159, 225, 203, .11);
   --eng-d2: #fac775;       --eng-d2-bg: rgba(250, 199, 117, .11);
+  --eng-plantuml: #f2b8b5; --eng-plantuml-bg: rgba(242, 184, 181, .12);
 
   /* code token colours — see the light block for why these are their own nine */
   --code-tx: #e9e7ec;

@@ -7,7 +7,7 @@
 ![MarkdownAura: a document open in the preview view, with the explorer, the outline and the status bar](assets/readme-preview.png)
 
 - Three views — preview / split / source — one click apart, with a draggable split
-- Diagrams render **locally**: mermaid, graphviz (dot) and d2 all ship inside the app — drawing a diagram needs no network, and no telemetry is collected
+- Diagrams render **locally**: mermaid, graphviz (dot), d2 and PlantUML all ship inside the app — drawing a diagram needs no network, and no telemetry is collected
 - Code fences are highlighted (57 languages), every code block carries its language and a copy button, footnotes collect into one section at the end, and math typesets through KaTeX — off by default, one switch away
 - Close it and open it again: tabs, scroll positions, folder, window size and every setting come back
 
@@ -18,8 +18,8 @@
 **It is a reader first, and an editor when you ask.**
 The source view opens read-only — no caret, no undo, no save, and no unsaved-changes nagging — and stays that way until you enter the editor with `ctrl E`, or by clicking the `read-only` pill, which then reads `editing`. The mode belongs to one tab and is never restored, so a session always comes back read-only. Saving (`ctrl S`) writes the file back in its own encoding and with its own line endings, and refuses rather than damages anything it cannot round-trip faithfully. The sidebar and the outline fold away on demand (`ctrl B`, `ctrl alt O`), and `F11` takes the whole chrome away, so the vertical space goes to the text.
 
-**All three diagram engines ship inside the app, so drawing a diagram needs no network. The one thing the app does fetch by itself is the update manifest at launch** — a version number and a download URL, and nothing about you (the About sheet says the same).
-`mermaid`, `dot` / `graphviz` and `d2` render locally: there is no remote service to call and no engine to install first. When an engine fails, the error lands inside the diagram card with the source line number — it never blanks the page.
+**All four diagram engines ship inside the app, so drawing a diagram needs no network. The one thing the app does fetch by itself is the update manifest at launch** — a version number and a download URL, and nothing about you (the About sheet says the same).
+`mermaid`, `dot` / `graphviz`, `d2` and `plantuml` / `puml` render locally: there is no remote service to call and no engine to install first. When an engine fails, the error lands inside the diagram card with the source line number — it never blanks the page.
 
 **The rendering details are the ones a reader expects.**
 Fenced code is highlighted per language (Prism, 57 grammars; a language it does not have stays plain text instead of growing a warning), and every block — fenced or indented, named or bare — carries a caption row with the language and a `copy this code` button. Footnotes become one numbered section at the end with a `↩` back to every citation, and math typesets through KaTeX — `$…$`, `$$…$$`, chemistry included. Math is the one switch here: it is off by default because turning it on takes `$` away from ordinary text, and a document that talks about prices should keep talking about prices. Chinese and Japanese write emphasis the way they are read — `中文**"加粗"**中文` is bold, where CommonMark refuses it because its rules treat an ideograph exactly like a Latin letter; marktext, Typora and the VS Code preview widen the same shape, and nothing else changes.
@@ -60,14 +60,14 @@ The installer carries the WebView2 loader. It only fetches the WebView2 Runtime 
 | Editing | `ctrl E` (or the `read-only` pill) puts a caret in the source pane of that tab — the caret's own line tinted, its number brought forward — per tab and never restored; in split view the preview follows what you type; `ctrl S` saves — back in the file's own encoding and line endings, atomically, with its permissions — and the status bar's `unsaved` mark is also the save button; a file that changed on disk, is read-only, has mixed line endings, or is not valid UTF-8 is refused rather than damaged, and a change that arrives while you are typing replaces the buffer with a toast rather than silently; CodeMirror 6 loads on demand |
 | Reading trail | every document and folder you open is remembered — 100 entries, 90 days — with the heading you stopped under. Three entry points, all of them already on screen: the mark in the title bar (its menu starts with the three most recent that are not already open, then `all N — open the list`, then settings / help / about), `⋯` (under the tab list), and `ctrl shift P` (the same rows as a flat menu of eight). The sheet groups by last touch, filters, shows `read to §<heading>`, strikes through a path that is gone, and carries **clear history**. A document opens back where you left it — exact at the heading, by the same fraction of the document when that heading is gone |
 | Links | a link in a rendered document goes where it points: `http` / `https` / `mailto` opens the browser, another Markdown file becomes a tab of this window, any other local file opens the file manager on its folder with the file selected, and `#id` scrolls the document you are already reading — the footnote refs and their `↩` back-refs work, a hand-written heading slug does not (ids are assigned per render). A relative destination resolves against the folder of the document that carries it, `file:///…` is read as the path it names, and a destination that is not on disk says so instead of opening a failing tab |
-| Diagrams | mermaid / dot / d2 cards with an engine badge, the first source line as a title and the source line number; the card appears where the fence is and fills in when the engine answers, and one that fails keeps its place, its badge and its anchors — the outline, the viewer's target and split-view sync still find it — losing only its `zoom` button; `zoom` opens the viewer (wheel to zoom, drag to pan, copy SVG, copy source, `esc` to close) |
+| Diagrams | mermaid / dot / d2 / plantuml cards with an engine badge, the first source line as a title and the source line number; the card appears where the fence is and fills in when the engine answers, and one that fails keeps its place, its badge and its anchors — the outline, the viewer's target and split-view sync still find it — losing only its `zoom` button; `zoom` opens the viewer (wheel to zoom, drag to pan, copy SVG, copy source, `esc` to close) |
 | Find | `ctrl F`, match case, a hit counter, next / previous |
 | Outline | headings (levels 1–4) and diagrams, click to jump, draggable width |
 | Reading | body size 12–22px; four reading widths (narrow 60ch / comfortable 100ch / wide 140ch / full) — one column for the prose and the source pane alike; light / dark / follow the system; UI language follows the system (Chinese / English); reduce motion |
-| Status bar | the path, the word count, the encoding (with a warn mark when the read was lossy), a `truncated` mark past 8 MiB, what each diagram engine is doing (off / loading / ready / failed — no dot can mean "not installed", all three ship), `rendered in N ms`, the zoom, and the reading-width chip |
+| Status bar | the path, the word count, the encoding (with a warn mark when the read was lossy), a `truncated` mark past 8 MiB, what each diagram engine is doing (off / loading / ready / failed — no dot can mean "not installed", all four ship), `rendered in N ms`, the zoom, and the reading-width chip |
 | Immersive | `F11` hides every piece of chrome; `esc` or `F11` leaves |
 | Help | `F1` — the keyboard map plus a diagram-syntax card for each engine |
-| About | version, author, licence, the three diagram engines plus the editor, each with its licence and (where the UI shows one) its size, the data folder (openable from there), the log folder (openable from there — the files in it are the report), a link to the project, and a **check for updates** row. That row also runs by itself at launch: it fetches one small manifest (a version and a download URL) and, when something is newer, the status bar grows a chip that opens this sheet — nothing about you is sent either way |
+| About | version, author, licence, the four diagram engines plus the editor, each with its licence and (where the UI shows one) its size, the data folder (openable from there), the log folder (openable from there — the files in it are the report), a link to the project, and a **check for updates** row. That row also runs by itself at launch: it fetches one small manifest (a version and a download URL) and, when something is newer, the status bar grows a chip that opens this sheet — nothing about you is sent either way |
 | Settings (an overlay, not a second window) | theme / language / font size / reading width / math / reduce motion / default app / render-cache size and clear / log level and log directory — every row changes something |
 | Data | `%APPDATA%\MarkdownAura\session.json` on Windows, `~/Library/Application Support/MarkdownAura/session.json` on macOS, `~/.config/MarkdownAura/session.json` on Linux, written atomically (a crash cannot lose the previous session); the reading trail keeps its own file beside it (`reading-trail.json`) because session writes are debounced and an append-only list has no business inside them; the render cache is measured in SVG bytes and clears in one click; runtime logs are a 1 MB rolling file in `%LOCALAPPDATA%\MarkdownAura\logs` (`~/Library/Logs/MarkdownAura` on macOS, `$XDG_STATE_HOME/MarkdownAura/logs` on Linux) — `app.log` plus three rotations, 4 MB in total — and every panic leaves a self-contained report in `crash/`; the directory is configurable |
 
@@ -82,8 +82,9 @@ Raw HTML: only a short fixed list of tags is allowed through (`details`, `summar
 | mermaid | `mermaid` | MIT | 29 KB entry + chunks on demand (5.18 MB on disk; only the diagram types you use are loaded) |
 | graphviz | `dot`, `graphviz` | Apache-2.0 | ~0.8 MB (wasm inlined in the JS) |
 | d2 | `d2` | MPL-2.0 | 11.5 MB (wasm inlined in the JS) |
+| plantuml | `plantuml`, `puml` | MIT | ~5 MB (official TeaVM build; engine + Graphviz layout + themes, loaded on the first PlantUML fence) |
 
-All three run inside the application, so no document needs a network connection.
+All four run inside the application, so no document needs a network connection.
 
 ---
 
@@ -138,14 +139,14 @@ npm run notices        # regenerates THIRD-PARTY.md from the real dependency tre
 
 ## Screenshots
 
-Captured from the real app at 1280 × 800, with the document in [`examples/showcase.md`](examples/showcase.md) open — one file that uses every block type the renderer handles, and all three diagram engines.
+Captured from the real app at 1280 × 800, with the document in [`examples/showcase.md`](examples/showcase.md) open — one file that uses every block type the renderer handles, and all four diagram engines.
 
 ![Split view with the editor open: line numbers and syntax colours on the left, the caret at the end of the paragraph just typed, the rendered document following on the right, the tab carrying the unsaved mark](assets/readme-editing.png)
 
 |  |  |
 |---|---|
 | <img src="assets/readme-diagrams.png" width="440" alt="a document section showing mermaid, graphviz and d2 cards"> | <img src="assets/readme-split.png" width="440" alt="split view: highlighted source on the left, rendered document on the right"> |
-| All three engines in one document — each card carries its engine badge, the diagram's first source line and the line number. | Source and preview side by side — the splitter drags, and the two panes scroll in sync. |
+| All four engines in one document — each card carries its engine badge, the diagram's first source line and the line number. | Source and preview side by side — the splitter drags, and the two panes scroll in sync. |
 | <img src="assets/readme-viewer.png" width="440" alt="the d2 architecture diagram open in the viewer"> | <img src="assets/readme-dark.png" width="440" alt="the same document in dark theme"> |
 | The diagram viewer — wheel to zoom, drag to pan, copy the SVG or the source, `esc` to close. | Dark theme — light, dark, or follow the system; the whole interface moves together. |
 

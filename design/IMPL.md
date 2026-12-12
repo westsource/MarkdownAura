@@ -936,9 +936,9 @@ a decision, not a surprise.
 ## 7. Engine loading
 
 Each engine is a lazy `import()` behind one registry (`src/render/engines.ts`) with a four-state
-machine — `off` → `loading` → `ready` / `failed`. All three engines start at `off`, not only d2;
+machine — `off` → `loading` → `ready` / `failed`. All four engines start at `off`, not only d2;
 `off` is what the status bar renders grey (`statusbar.ts` maps `off`→`grey`, `loading`→amber,
-ready→green, `failed`→red). All three engines ship in the bundle (SPEC §4), so no dot means "not
+ready→green, `failed`→red). All four engines ship in the bundle (SPEC §4), so no dot means "not
 installed" any more: `off` is simply "not loaded yet". Renders run **in sequence, not in parallel** —
 mermaid's `render()` is not safe to call concurrently.
 
@@ -947,6 +947,7 @@ mermaid's `render()` is not safe to call concurrently.
 | mermaid | `mermaid` | `await import("mermaid")` | **Never** import the monolith (SPEC §4). `initialize({ startOnLoad: false, securityLevel: "strict", theme: "base", themeVariables })`, where the variables are read from `tokens.css` with `getComputedStyle` so the design file stays the colour source. A theme switch nulls the cached promise so the next render re-initialises. The ESM build is code-split; chunk resolution over the Tauri asset protocol was **verified in a release build**, because a wrong `base` silently breaks every diagram at runtime. |
 | dot | `@hpcc-js/wasm-graphviz` | `await import(...)` → `Graphviz.load()` → `graphviz.dot(source)` | Wasm is inlined in the JS, so nothing extra ships. Note the API: the method is `.dot()`, **not** `.layout(src, "svg", "dot")` as an earlier draft said. There is no `unload()` call; graphviz stays resident once loaded. |
 | d2 | `@d2lang/d2` | `await import("@d2lang/d2")` → `new D2()` → `compile(source)` → `render(diagram, opts)` | The browser build inlines its wasm and runs it in its **own worker** (`dispose()` shuts that worker down), so no worker or second artifact is ours to manage; `worker-src 'self' blob:` in the CSP is what lets it start. The SVG is returned as a string: `themeID` picks the palette — d2's own ids, **0** Neutral Default for light and **200** Dark Mauve for dark, chosen from the app's theme (`data-theme`), never from the OS, because the app's theme can disagree with it — `salt` keeps element ids unique across identical diagrams in one page, and `noXMLTag` because the SVG is injected rather than saved. `themeID` is read per render, so there is no reset hook; the *cache* is what has to be dropped on a theme switch, and `invalidateEngineThemes()` does that (`./cache`). The first d2 block in a document pays the parse of the module, which is why the import is started early: `paint()` calls `preloadD2()` as soon as a document has an **uncached** d2 block (a cached one would pay 11 MB for nothing), and `warmHeaviestEngineOnIdle()` calls it once per session after any document with diagrams has rendered. Moving that parse off the reader's critical path is the difference between a d2 card that takes four seconds and one that does not wait — `engine_state` still reports `off → loading → ready` in the meantime, so the dot stays honest. |
+| plantuml | `@plantuml/core` | `await import(".../viz-global.js")` + `await import(".../themes.js")` → `await import(".../plantuml.js")` → `renderToString(lines, ok, err, { dark })` | The official TeaVM build, MIT flavour (≥1.2026.6; earlier are GPL). `viz-global.js` is a UMD: imported **for its side effect** it attaches `Viz` to globalThis, which the engine looks for — importing it as a namespace and handing that over does not work (the exports land on the namespace object; the engine wants `.instance()`), measured in WebKit. `themes.js` registers `PLANTUML_THEMES`. `renderToString` is queued and safe for many fences per page; `render()` keeps only the latest waiting call and must not be used. `dark` follows the app's theme (`data-theme`), read per render, so the cache drop on a theme switch is the whole reset. The WasmGC flavour is not used (Safari 18.2+ floor). Sprite tables and stdlib icon bundles are not imported: an `!include <…>` fails inside its card, locally — `PLANTUML_STDLIB_BASE` stays unset so the engine's lazy script loads resolve against the app origin and never reach the network. |
 
 **The d2 download was dropped.** It existed as `engine_install` + `engine://progress` + a scan of
 `%APPDATA%/MarkdownAura/engines/d2/`; on 2026-10-03 d2 became a bundled dependency instead (SPEC §4)
@@ -1018,6 +1019,13 @@ centred, `decorations: false`, `drag_and_drop(true)`. `transparent` is not set.
   the other triggers. So the builder inset is not set at all, and every event through `sendEvent:`
   re-pins the three buttons on the band's midline after dispatch — once AppKit's layout for that
   event has run. The pin is a no-op while the band is zero (immersive).
+
+- **Double-click on the title bar toggles maximize** (`main.ts`, macOS). Tauri's drag-region script
+  does this on Windows/Linux, but on macOS the attribute is removed (the async drag cannot work
+  there), so the gesture is wired by hand: the toggle fires on the second *mouseup*, only when the
+  cursor has not moved since the second mousedown and the target is the drag surface — a
+  double-click that turns into a drag moves the window, and a double-click on a tab pins it (§5).
+  Unlike the drag, the toggle needs no current event, so the async IPC is fine for it.
 
 - `bundle.licenseFile` (`../LICENSE`) puts the MIT text on the installer's licence page, and
   `bundle.resources` ships `LICENSE` and `THIRD-PARTY.md` next to the installed executable. The map's
@@ -1130,9 +1138,11 @@ error): dev-mode first render ≈336 ms including both engines; the release buil
 cache-hit re-render of the same document reported 4 ms. The budgets above stay as the
 contract; these are one data point each, not a pass.
 
-**Bundle cost, measured 2026-10-03 (release).** `dist/` is 16.8 MiB; the d2 chunk alone is 11.0 MB and is
-code-split, so it is fetched on the first `d2` block rather than at boot. The release binary is 15.28 MiB
-(6.9 MB before d2 was bundled) and the NSIS installer is 11.83 MiB (3.36 MiB before). All of it is
+**Bundle cost, measured 2026-10-03 (release), re-measured 2026-12-13 with PlantUML.** `dist/` is 24 MiB;
+the d2 chunk alone is 11.0 MB and the PlantUML chunks (engine + Graphviz layout + themes) are 4.5 MiB,
+all code-split, so they are fetched on the first block of their engine rather than at boot. The release
+binary is 17.1 MiB (6.9 MB before d2 was bundled, 15.3 MiB before PlantUML) and the macOS updater package
+is 14.8 MiB; the NSIS installer was 11.83 MiB before PlantUML (3.36 MiB before d2). All of it is
 install-time bytes — nothing is fetched at runtime (SPEC §4). On Linux the same build gives a 12.55 MiB
 `.deb` and an 87.89 MiB AppImage, and the difference is not the app: the AppImage carries WebKitGTK itself —
 `libwebkit2gtk-4.1.so.0` alone is 90.79 MiB of the 263 MiB that unpacks, against a 15.96 MiB binary. That is

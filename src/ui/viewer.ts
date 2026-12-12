@@ -78,6 +78,8 @@ function engineLabel(lang: string): string {
       return "graphviz-wasm";
     case "d2":
       return "d2-wasm";
+    case "plantuml":
+      return "plantuml (TeaVM)";
     default:
       return lang;
   }

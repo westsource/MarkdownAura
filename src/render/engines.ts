@@ -4,7 +4,7 @@
  *  - Every engine is a lazy `import()` behind one four-state machine, `off → loading → ready /
  *    failed`. `off` means "not loaded yet" and is a *different thing* from `failed`: the status bar
  *    colours them differently, because "this has not run yet" and "this is broken" are not the same
- *    message. All three engines start `off` — d2 included, even though it ships in the bundle.
+ *    message. All four engines start `off` — d2 included, even though it ships in the bundle.
  *  - mermaid is never imported as the monolith. The ESM entry is 29 KB and code-splits the
  *    rest on demand; `dist/mermaid.min.js` is 5.3 MB for the same functionality (SPEC §4).
  *  - Colours come from `design/tokens.css` via `getComputedStyle`, so the design file stays the
@@ -197,12 +197,76 @@ async function renderD2(source: string): Promise<string> {
   });
 }
 
+// ---------------------------------------------------------------- plantuml
+
+/* The official PlantUML engine, TeaVM-compiled to JS (`@plantuml/core`, MIT flavour — versions
+ * before 1.2026.6 are GPL and must not be pinned). Full PlantUML, not a subset: sequence, class,
+ * activity, state, component, gantt, mindmap, salt, … The WasmGC flavour is deliberately NOT used:
+ * it needs Safari 18.2+, while the JS build runs on any ES2015 webview.
+ *
+ * Three files are imported, lazily, on the first plantuml fence:
+ *  - viz-global.js — Graphviz layout, wasm inlined. A UMD: imported for its side effect it attaches
+ *    `Viz` to globalThis, which is exactly what the engine looks for. (Importing it as a namespace
+ *    and handing that over does NOT work — the UMD exports land on the namespace object, and the
+ *    engine wants `.instance()`; measured in WebKit.)
+ *  - themes.js — the `!theme` catalogue, registers globalThis.PLANTUML_THEMES.
+ *  - plantuml.js — the engine itself. `renderToString` is queued and safe for many fences per page;
+ *    `render()` (DOM-target) keeps only the latest call and must not be used here.
+ *
+ * Nothing is fetched at runtime: the emoji/openiconic sprite tables and the stdlib icon bundles
+ * (awslib, C4, …) are not imported, and a diagram that includes one fails inside its card with the
+ * engine's own message — the same inline failure every engine has. `PLANTUML_STDLIB_BASE` is left
+ * unset, so the engine's lazy script loads resolve against the app origin and fail locally rather
+ * than reaching the network. */
+
+interface PlantUmlModule {
+  renderToString(
+    lines: string[],
+    onSuccess: (svg: string) => void,
+    onError: (message: string) => void,
+    options?: { dark?: boolean; maxSvgSize?: number } | null,
+  ): void;
+}
+
+let plantumlPromise: Promise<PlantUmlModule> | null = null;
+
+async function loadPlantUml(): Promise<PlantUmlModule> {
+  if (!plantumlPromise) {
+    plantumlPromise = (async () => {
+      // Lazy like every engine here: a document with no plantuml fence must not pay the 5 MB parse.
+      await import("@plantuml/core/viz-global.js");
+      await import("@plantuml/core/themes.js");
+      return (await import("@plantuml/core/plantuml.js")) as unknown as PlantUmlModule;
+    })().catch((err: unknown) => {
+      plantumlPromise = null;   // see `loadMermaid`: a cached rejection is what poisons a session
+      throw err;
+    });
+  }
+  return plantumlPromise;
+}
+
+async function renderPlantUml(source: string): Promise<string> {
+  const plantuml = await loadPlantUml();
+  const dark = document.documentElement.dataset.theme === "dark";
+  // Executor form, not Promise.withResolvers: the build floor is chrome110 (vite.config.ts) and
+  // withResolvers is Chrome 119+. The engine's API is callback-based, so a promise is built here.
+  return new Promise<string>((resolve, reject) => {
+    plantuml.renderToString(
+      source.split(/\r\n|\r|\n/),
+      resolve,
+      (message) => reject(new Error(message)),
+      { dark },
+    );
+  });
+}
+
 // ---------------------------------------------------------------- registry
 
 const runtimes: Record<EngineId, Runtime> = {
   mermaid: { state: "off", render: renderMermaid, resetTheme: resetMermaidTheme },
   dot: { state: "off", render: renderDot },
   d2: { state: "off", render: renderD2 },
+  plantuml: { state: "off", render: renderPlantUml },
 };
 
 export function engineState(id: EngineId): EngineState {

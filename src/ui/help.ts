@@ -70,6 +70,11 @@ const SYNTAX: Array<{ lang: string; code: string; note: Key }> = [
     code: "direction: right\na -> b: label",
     note: "help.note.d2",
   },
+  {
+    lang: "plantuml",
+    code: "@startuml\nAlice -> Bob: hello\n@enduml",
+    note: "help.note.plantuml",
+  },
 ];
 
 export function isOpen(): boolean {

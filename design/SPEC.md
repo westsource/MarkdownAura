@@ -101,6 +101,12 @@ synchronous, gated to the title bar's height so the rendered content never moves
 (IMPL §8, `mac_drag.rs`); the `no-drag` list still names the controls there. Three chrome heights
 are tokens (`--h-title`, `--h-toolbar`, `--h-status`) and must never grow.
 
+Double-clicking the title bar's drag surface toggles maximize — the system title-bar behaviour.
+On macOS the toggle fires on the second *mouseup* and only when the cursor has not moved since
+the second mousedown, so a double-click that turns into a drag moves the window instead of
+maximizing it (`main.ts`; Windows/Linux get it from Tauri's own drag-region script). Controls
+(buttons, tabs, inputs) are excluded: a double-click on a tab pins it (§5), not maximizes.
+
 ## 3. Layout regions
 
 ### Sidebar (explorer)
@@ -350,14 +356,14 @@ showing — and does not open the viewer; that stays a deliberate click on the c
 
 ### Status bar
 
-Left: path, word count, encoding. Right: three engine health dots, render time, **the update chip when a
+Left: path, word count, encoding. Right: four engine health dots, render time, **the update chip when a
 release is newer** (absent otherwise — the `unsaved` chip is the row's other occasional control), **reading
 width**, zoom. The path is the only unbounded item in the row, so it ellipsises rather than pushing the
 controls off the edge.
 
 The engine dots are the honest answer to "is this thing offline?" — green when the WASM
 module loaded, amber while loading, red if it failed, and **grey until the engine has been
-loaded at all**. All three engines ship inside the app (§4), so grey is a "not yet", never
+loaded at all**. All four engines ship inside the app (§4), so grey is a "not yet", never
 a "you have to install this". `off` and `failed` are different states with different
 colours; do not merge them. Render time in milliseconds is shown because it is the
 product's whole claim.
@@ -371,9 +377,10 @@ saying so is the only honest option short of refusing to open it.
 
 ## 4. Diagram cards
 
-Fenced ` ```mermaid `, ` ```dot `, ` ```graphviz ` and ` ```d2 ` blocks become cards, not
-inline SVG dumps. `graphviz` is an alias for `dot` (`markdown.rs::diagram_lang`): people
-write it as often, and the badge should name the engine either way.
+Fenced ` ```mermaid `, ` ```dot `, ` ```graphviz `, ` ```d2 `, ` ```plantuml ` and ` ```puml `
+blocks become cards, not inline SVG dumps. `graphviz` is an alias for `dot` and `puml` for
+`plantuml` (`markdown.rs::diagram_lang`): people write the short forms as often, and the badge
+should name the engine either way.
 
 ```
 ┌ badge · title · line N ──────────────── [zoom] [copy] ┐
@@ -383,7 +390,7 @@ write it as often, and the badge should name the engine either way.
 └────────────────────────────────────────────────────────┘
 ```
 
-- Badge colour identifies the engine: mermaid purple, dot teal, d2 amber
+- Badge colour identifies the engine: mermaid purple, dot teal, d2 amber, plantuml red
   (`--eng-*` tokens). Consistent in cards, outline list and the viewer header.
 - Card head carries the source line number — that is the bridge back to `split` view.
 - The card's `[zoom]` button opens the **viewer overlay**; `[copy]` copies the diagram
@@ -433,13 +440,14 @@ packaging plan.
 | dot | `@hpcc-js/wasm-graphviz@1.29.2` (Apache-2.0) | **~0.8 MB** | 13 files, zero dependencies. The wasm is inlined into the JS, so there is no separate `.wasm` to ship or fetch: `dist/index.js` is 814,770 bytes, re-measured 2026-10-15, which is what the "~0.8 MB" is. |
 | dot (alternative) | `@viz-js/viz@3.31.0` (MIT) | ~1.2 MB | One self-contained file, MIT rather than Apache-2.0. Take this one only if the Apache licence or the `@hpcc-js` API is a problem. |
 | d2 | `@d2lang/d2@0.1.34` (MPL-2.0) | **11.5 MB** | `dist/browser/index.js` (11,514,165 bytes) is the one file the frontend imports: wasm inlined, and the package runs it in its own worker. Bundled, like the other two. The document's text paints before any card does, so the first `d2` block is the only thing that waits — measured 3.8 s for that parse on this machine, and 19 ms for a re-render once the module is resident. The module is started early on purpose: `paint()` preloads it the moment a document is known to contain an **uncached** d2 block, and `warmHeaviestEngineOnIdle()` preloads it once per session, on idle, after any document that has diagrams has rendered. So the parse normally happens while the reader is still reading, and what remains for the first d2 card is the render, not the parse. |
+| plantuml | `@plantuml/core@1.2026.10` (MIT) | **~5 MB**, lazy | The official PlantUML engine, TeaVM-compiled to JS — full PlantUML, not a subset. Three files are imported on the first `plantuml` fence: `plantuml.js` (3,238,458 bytes), `viz-global.js` (1,445,436, Graphviz layout with wasm inlined) and `themes.js` (326,408, the `!theme` catalogue). The WasmGC flavour is **not** used (needs Safari 18.2+); the JS build runs on any ES2015 webview. Versions before 1.2026.6 are GPL — pin ≥1.2026.6. The emoji/openiconic sprite tables and the stdlib icon bundles (awslib, C4, …) are not bundled: a diagram that includes one fails inside its card, locally, like any engine failure. `renderToString` is queued and safe for many fences; `render()` (DOM-target) keeps only the latest call and is not used. |
 
 Consequences, in order:
 
 1. **d2 ships bundled — a reversal, decided 2026-10-03.** The first pass kept it out of the bundle on
    size grounds (11 MB against a then-3.4 MB installer) and made it an opt-in download driven from
    settings. The product owner reversed that: the offline guarantee is worth more than the bytes, so
-   all three engines ship and nothing has an install step. The download it replaces — `engine_install`,
+   all four engines ship and nothing has an install step. The download it replaces — `engine_install`,
    `engine://progress`, a scan of `%APPDATA%/MarkdownAura/engines/d2/` — was never built and is now
    deleted rather than deferred (`IMPL.md` §3, §7). What it cost, measured: `dist/` is 17 MB, of which
    the d2 chunk is **11.0 MB and is not part of the initial load** — Vite code-splits it and the
@@ -450,7 +458,7 @@ Consequences, in order:
    over the `tauri://` asset protocol.
 3. **The d2 package was renamed** to `@d2lang/d2`; `@terrastruct/d2` survives only as a
    compatibility alias. Pin the new name.
-4. **Licences differ per engine** — MIT / Apache-2.0 / MPL-2.0. MPL-2.0 is file-level copyleft:
+4. **Licences differ per engine** — MIT / Apache-2.0 / MPL-2.0 / MIT. MPL-2.0 is file-level copyleft:
    fine to ship unmodified, but d2's files must stay separable and the notices must ship. That is
    why `THIRD-PARTY.md` exists, is generated from what the build actually resolves
    (`npm run notices`), and ships next to the executable together with `LICENSE`; the engine table in
