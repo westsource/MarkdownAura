@@ -21,14 +21,21 @@
 //!
 //! The band is the title bar's height in *points*, read from the frontend's own `--h-title`
 //! token at boot and on every change of chrome (immersive hides the title bar: the band goes to
-//! zero and nothing drags). The native traffic lights sit above the content view and are handled
-//! by AppKit's own title bar container, so they keep their behaviour.
+//! zero and nothing drags).
+//!
+//! The same swizzle also keeps the traffic lights on the bar's midline. AppKit re-lays the
+//! titlebar container on resize, focus and fullscreen transitions and the buttons drift back to
+//! the top (measured: centre y=11.5 instead of 19); the builder's `traffic_light_inset` cannot
+//! hold them either — tao/wry re-apply it from `drawRect:` with their own geometry. So the
+//! builder inset is not set at all, and every event that passes through `sendEvent:` re-pins the
+//! three buttons after dispatch, when AppKit's layout for that event has already run.
 
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use objc2::runtime::{AnyObject, Imp, Sel};
 use objc2::{ffi, sel};
-use objc2_app_kit::{NSEvent, NSEventType, NSWindow};
+use objc2_app_kit::{NSEvent, NSEventType, NSWindow, NSWindowButton};
+use objc2_foundation::NSPoint;
 
 /// Title bar band height in points, stored as `f64` bits. Zero — the initial value — means
 /// nothing drags until the frontend reports the real height.
@@ -50,6 +57,32 @@ pub fn set_band(points: f64) {
 
 fn band() -> f64 {
     f64::from_bits(DRAG_BAND.load(Ordering::Relaxed))
+}
+
+/// Centre the traffic lights on the title bar band's midline. The button's superview is the
+/// NSTitlebarView, whose coordinates are bottom-up: centre on the midline (band/2 from the top
+/// of the bar) means origin.y = container_h - band/2 - button_h/2. x keeps AppKit's own spacing.
+/// A no-op while the band is zero (immersive): the lights hide with the chrome there.
+unsafe fn pin_traffic_lights(win: &NSWindow) {
+    let band = band();
+    if band <= 0.0 {
+        return;
+    }
+    for kind in [
+        NSWindowButton::CloseButton,
+        NSWindowButton::MiniaturizeButton,
+        NSWindowButton::ZoomButton,
+    ] {
+        if let Some(button) = win.standardWindowButton(kind) {
+            let frame = button.frame();
+            let Some(container) = button.superview() else { continue };
+            let container_h = container.frame().size.height;
+            let y = container_h - band / 2.0 - frame.size.height / 2.0;
+            if (frame.origin.y - y).abs() > 0.5 {
+                button.setFrameOrigin(NSPoint::new(frame.origin.x, y));
+            }
+        }
+    }
 }
 
 /// The replacement `sendEvent:`. `this` is the window instance, still tao's own class.
@@ -74,10 +107,12 @@ extern "C" fn send_event(this: &AnyObject, cmd: Sel, event: &NSEvent) {
                 win.setMovableByWindowBackground(false);
                 original(this, cmd, event);
                 win.setMovableByWindowBackground(true);
+                pin_traffic_lights(win);
                 return;
             }
         }
         original(this, cmd, event);
+        pin_traffic_lights(win);
     }
 }
 

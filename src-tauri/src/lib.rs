@@ -157,17 +157,16 @@ pub fn run() {
                 .decorations(false);
             // macOS keeps the native traffic lights: Overlay draws them over our own titlebar,
             // which reserves their room in CSS (`html.platform-mac`, main.ts) and hides the
-            // hand-drawn min/max/close buttons. The inset is the gap above the 16px buttons:
-            // (38 - 16) / 2 = 11 puts their centre on the bar's midline (y=19), level with the
-            // mark and the tab text. hidden_title drops the native title text, which would
-            // paint over the tab strip.
+            // hand-drawn min/max/close buttons. hidden_title drops the native title text, which
+            // would paint over the tab strip. No traffic_light_position here: tao/wry re-apply
+            // that inset from drawRect with their own geometry and fight the pin — mac_drag.rs
+            // centres the lights on the bar's midline from sendEvent instead.
             #[cfg(target_os = "macos")]
             {
                 window = window
                     .decorations(true)
                     .hidden_title(true)
-                    .title_bar_style(tauri::TitleBarStyle::Overlay)
-                    .traffic_light_position(tauri::LogicalPosition::new(13.0, 11.0));
+                    .title_bar_style(tauri::TitleBarStyle::Overlay);
             }
             // `drag_and_drop` is a Windows-only builder method — tauri gates it `#[cfg(windows)]`,
             // and it is a different switch from `disable_drag_drop_handler`. Elsewhere the handler
@@ -197,7 +196,8 @@ pub fn run() {
             // track. tao's NSWindow subclass starts the drag synchronously inside sendEvent when
             // movableByWindowBackground is set, so the flag stays — but on its own it drags the
             // window from *any* left mouse-down, the rendered content included. mac_drag gates it
-            // to the title bar band (mac_drag.rs).
+            // to the title bar band, and re-pins the traffic lights on the bar's midline after
+            // every event (AppKit drifts them to the top on resize/focus; mac_drag.rs).
             #[cfg(target_os = "macos")]
             {
                 let ns_window = window.ns_window()? as *mut objc2_app_kit::NSWindow;
@@ -205,39 +205,6 @@ pub fn run() {
                     (*ns_window).setMovableByWindowBackground(true);
                     mac_drag::install(ns_window);
                 }
-
-                // The builder's traffic_light_position inset is re-applied by tao/wry on redraw,
-                // but AppKit re-lays the titlebar container on resize and the buttons drift back
-                // to the top (measured: centre y=9 instead of 19). Pin them after every resize —
-                // and once now. The button's superview is the NSTitlebarView, whose coordinates
-                // are bottom-up: centre on the bar's midline (19 from top of the 38px bar) means
-                // origin.y = container_h - 19 - button_h/2. x keeps AppKit's own spacing.
-                unsafe fn pin_traffic_lights(win: &objc2_app_kit::NSWindow) {
-                    for kind in [
-                        objc2_app_kit::NSWindowButton::CloseButton,
-                        objc2_app_kit::NSWindowButton::MiniaturizeButton,
-                        objc2_app_kit::NSWindowButton::ZoomButton,
-                    ] {
-                        if let Some(button) = win.standardWindowButton(kind) {
-                            let frame = button.frame();
-                            let container_h = button
-                                .superview()
-                                .map(|v| v.frame().size.height)
-                                .unwrap_or(38.0);
-                            let y = container_h - 19.0 - frame.size.height / 2.0;
-                            button.setFrameOrigin(objc2_foundation::NSPoint::new(frame.origin.x, y));
-                        }
-                    }
-                }
-                unsafe { pin_traffic_lights(&*ns_window) };
-                let resize_win = window.clone();
-                window.on_window_event(move |event| {
-                    if matches!(event, tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. }) {
-                        if let Ok(ptr) = resize_win.ns_window() {
-                            unsafe { pin_traffic_lights(&*(ptr as *mut objc2_app_kit::NSWindow)) };
-                        }
-                    }
-                });
             }
 
             let handle = app.handle().clone();

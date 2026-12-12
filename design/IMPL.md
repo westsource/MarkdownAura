@@ -1000,12 +1000,24 @@ centred, `decorations: false`, `drag_and_drop(true)`. `transparent` is not set.
   moved the whole window (reported 2026-12-12). The flag cannot simply be dropped: the frontend's
   `startDragging` crosses the async IPC and arrives after the mouse-down is no longer
   `NSApp.currentEvent`, so the drag never starts — the reason the flag was added. The fix keeps the
-  flag (the drag stays synchronous, inside `sendEvent:`) and re-classes the window into a one-method
-  subclass: a left mouse-down below the title bar band is handed to tao with the flag temporarily
-  off, then restored before the event reaches the webview. The band is the `--h-title` token in
-  points, reported by `set_drag_band` at boot and on every chrome change — immersive hides the bar,
-  the band goes to zero, nothing drags. On macOS the `data-tauri-drag-region` attribute is removed
-  at boot (its async path cannot work there); Windows/Linux keep Tauri's drag-region script.
+  flag (the drag stays synchronous, inside `sendEvent:`) and swizzles that method's IMP on tao's
+  own class: a left mouse-down below the title bar band is handed to tao's original implementation
+  with the flag temporarily off, then restored before the event reaches the webview. Swizzling the
+  method, not re-classing the instance: isa-swizzling breaks AppKit's per-class dynamic-properties
+  cache and aborts in the titlebar's section layout (`NSDP_getComputedPropertyValue`). The band is
+  the `--h-title` token in points, reported by `set_drag_band` at boot and on every chrome change —
+  immersive hides the bar, the band goes to zero, nothing drags. On macOS the
+  `data-tauri-drag-region` attribute is removed at boot (its async path cannot work there);
+  Windows/Linux keep Tauri's drag-region script.
+
+- **The traffic lights are pinned from the same swizzle** (`mac_drag.rs`). AppKit re-lays the
+  titlebar container on resize, focus and fullscreen transitions and the buttons drift back to the
+  top (measured: centre y=11.5 instead of 19, reported 2026-12-12 as "the lights and the logo are
+  not vertically centred again"). The builder's `traffic_light_position` cannot hold them: tao/wry
+  re-apply that inset from `drawRect:` with their own geometry, and a pin on `Resized` alone misses
+  the other triggers. So the builder inset is not set at all, and every event through `sendEvent:`
+  re-pins the three buttons on the band's midline after dispatch — once AppKit's layout for that
+  event has run. The pin is a no-op while the band is zero (immersive).
 
 - `bundle.licenseFile` (`../LICENSE`) puts the MIT text on the installer's licence page, and
   `bundle.resources` ships `LICENSE` and `THIRD-PARTY.md` next to the installed executable. The map's
