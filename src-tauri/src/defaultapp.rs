@@ -61,7 +61,7 @@ pub fn set_default(path: Option<PathBuf>) -> Result<String> {
 
 #[cfg(windows)]
 mod imp {
-    use super::{DefaultAppStatus, MIME, Result};
+    use super::{DefaultAppStatus, Result};
     use std::path::{Path, PathBuf};
     use winreg::enums::{HKEY_CLASSES_ROOT, HKEY_CURRENT_USER};
     use winreg::RegKey;
