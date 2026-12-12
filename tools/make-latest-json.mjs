@@ -173,7 +173,8 @@ for (const macBundle of macRoots) {
     : macBundle.includes("aarch64-apple-darwin") ? "aarch64"
     : process.arch === "arm64" ? "aarch64" : "x64";
   const appTar = path.join(macBundle, "MarkdownAura.app.tar.gz");
-  const dmg = path.join(macBundle, `MarkdownAura_${version}_${word}.dmg`);
+  // The bundler puts the dmg in bundle/dmg, a sibling of bundle/macos — not inside macBundle.
+  const dmg = path.join(path.dirname(macBundle), "dmg", `MarkdownAura_${version}_${word}.dmg`);
   if (fs.existsSync(appTar) && fs.existsSync(`${appTar}.sig`)) {
     const keysFor = word === "universal" ? ["darwin-aarch64", "darwin-x86_64"]
       : word === "aarch64" ? ["darwin-aarch64"] : ["darwin-x86_64"];
