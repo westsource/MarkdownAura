@@ -80,9 +80,11 @@
      families follow the Windows ones in the same stack rather than behind a media query: Noto Sans CJK
      ships real weights, so 600 is honoured there as written, and DejaVu is the floor every
      distribution has. */
-  --font-sans: "Segoe UI Variable Text", "Segoe UI", "Microsoft YaHei UI", "Noto Sans CJK SC",
-    "Source Han Sans SC", "Noto Sans", "DejaVu Sans", system-ui, sans-serif;
-  --font-mono: "Cascadia Code", "JetBrains Mono", Consolas, "Noto Sans Mono", "DejaVu Sans Mono", monospace;
+  --font-sans: "Segoe UI Variable Text", "Segoe UI", -apple-system, "PingFang SC",
+    "Microsoft YaHei UI", "Noto Sans CJK SC", "Source Han Sans SC", "Noto Sans", "DejaVu Sans",
+    system-ui, sans-serif;
+  --font-mono: "Cascadia Code", "JetBrains Mono", "SF Mono", Menlo, Consolas, "Noto Sans Mono",
+    "DejaVu Sans Mono", monospace;
   --fw-emphasis: 600;   /* headings, `strong`, table headers, summary, source-view roles */
   --fs-lg: 15px;    /* section titles in panels */
   --fs-md: 13px;    /* default UI text (the root font size) */

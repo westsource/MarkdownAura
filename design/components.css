@@ -30,7 +30,10 @@ html, body {
   overflow: hidden;
 }
 
-/* Tauri: decorations=false, this row is draggable */
+/* Tauri: decorations=false, this row is draggable. On macOS the native traffic lights overlay
+   the same row (TitleBarStyle::Overlay, lib.rs): the row keeps its height, the brand shifts right
+   past the lights, and the hand-drawn min/max/close buttons are hidden — the lights are the
+   controls there. `html.platform-mac` is set by main.ts at boot. */
 .titlebar {
   display: flex;
   align-items: center;
@@ -41,6 +44,8 @@ html, body {
   -webkit-app-region: drag;
 }
 .titlebar button, .titlebar .tab, .titlebar input { -webkit-app-region: no-drag; }
+html.platform-mac .titlebar { padding-left: 76px; }
+html.platform-mac .win-controls { display: none; }
 
 /* The mark is a control (SPEC §2): it opens the app menu. It has to be a `<button>` rather than a div
    with a click handler — the title bar is a drag region and the `no-drag` list above names `button`, so
@@ -103,6 +108,11 @@ html, body {
   scrollbar-width: none;
 }
 .tabstrip::-webkit-scrollbar { display: none; }
+/* macOS: the tab strip shares the 38px titlebar with the traffic lights and the mark, both
+   centred at y=19. The default bottom-aligned strip (6px top pad + 30px tab) puts tab text at
+   y≈26, visibly below them — so here the tabs centre in the bar instead. The active tab's accent
+   bar and bottom-merge border still read correctly; only the vertical seat changes. */
+html.platform-mac .tabstrip { align-items: center; padding-top: 0; }
 
 .tab {
   position: relative;

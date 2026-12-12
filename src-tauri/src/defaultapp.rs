@@ -1,7 +1,7 @@
 //! Being the default handler for Markdown files (SPEC §10).
 //!
-//! The two platforms differ in a way that cannot be papered over, so this module does not pretend they
-//! are the same:
+//! The three platforms differ in a way that cannot be papered over, so this module does not pretend
+//! they are the same:
 //!
 //! * **Linux can be told.** `xdg-mime default <desktop file> text/markdown` writes `~/.config/mimeapps.list`
 //!   and that is the whole job. An AppImage is not installed, so it has no desktop file to name — it has
@@ -12,19 +12,28 @@
 //!   the *Open with* dialog for a real document (`rundll32 shell32.dll,OpenAs_RunDLL <file>`, one file,
 //!   one click, tick *Always*) or the Default Apps page. Both are offered; neither claims to have set
 //!   anything by itself.
+//! * **macOS cannot either.** LaunchServices owns the choice; the bundle's `CFBundleDocumentTypes`
+//!   (from `bundle.fileAssociations`) only puts us in Finder's *Open With* menu. The honest hand-over
+//!   is revealing a real document in Finder, where Get Info → *Open with* → *Change All…* is the
+//!   user's own click. With no document open there is nothing to reveal, and the action says
+//!   `settings` so the frontend explains that route instead of pretending to set anything.
 use std::path::PathBuf;
 
 use crate::error::{ApiError, Result};
 
 /// The desktop file the Debian package installs, and the one an integrated AppImage would.
+/// Linux-only: Windows has its ProgIDs, macOS its bundle id, so the constants live behind the gate.
+#[cfg(all(not(windows), not(target_os = "macos")))]
 const DEB_DESKTOP: &str = "MarkdownAura.desktop";
+#[cfg(all(not(windows), not(target_os = "macos")))]
 const APPIMAGE_DESKTOP: &str = "markdownaura.desktop";
+#[cfg(all(not(windows), not(target_os = "macos")))]
 const MIME: &str = "text/markdown";
 
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct DefaultAppStatus {
-    /// `windows` or `linux`; the frontend labels the button differently.
+    /// `windows`, `linux` or `macos`; the frontend labels the button differently.
     pub platform: String,
     /// Is MarkdownAura among the applications that can open a `.md`?
     pub registered: bool,
@@ -176,7 +185,7 @@ mod imp {
 
 // ---------------------------------------------------------------- linux
 
-#[cfg(not(windows))]
+#[cfg(all(not(windows), not(target_os = "macos")))]
 mod imp {
     use super::{APPIMAGE_DESKTOP, DEB_DESKTOP, DefaultAppStatus, MIME, Result};
     use std::path::{Path, PathBuf};
@@ -254,5 +263,93 @@ mod imp {
         };
         run("xdg-mime", &["default", id, MIME]);
         Ok("set".into())
+    }
+}
+
+// ---------------------------------------------------------------- macos
+
+#[cfg(target_os = "macos")]
+mod imp {
+    use super::{DefaultAppStatus, Result};
+    use std::path::{Path, PathBuf};
+
+    /// The bundle id `tauri.conf.json` sets. LaunchServices knows us by it.
+    const BUNDLE_ID: &str = "dev.westsource.markdownaura";
+    /// The system UTI for Markdown; `.md`, `.markdown` and `text/markdown` all tag it.
+    const MD_UTI: &str = "net.daringfireball.markdown";
+    const LSREGISTER: &str = "/System/Library/Frameworks/CoreServices.framework/Versions/A/Frameworks/LaunchServices.framework/Versions/A/Support/lsregister";
+
+    fn run(program: &str, args: &[&str]) -> Option<String> {
+        let out = std::process::Command::new(program).args(args).output().ok()?;
+        out.status
+            .success()
+            .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
+    }
+
+    /// The user's explicit choice, from the same plist System Settings writes: an `LSHandlers`
+    /// entry whose `LSHandlerContentType` is the Markdown UTI. Absent means "no explicit choice",
+    /// which is the common case — the system then picks by rank, and we do not guess that.
+    fn user_choice() -> Option<String> {
+        let home = std::env::var_os("HOME")?;
+        let plist = PathBuf::from(home)
+            .join("Library/Preferences/com.apple.LaunchServices/com.apple.launchservices.secure.plist");
+        let json = run("plutil", &["-convert", "json", "-o", "-", &plist.to_string_lossy()])?;
+        let value: serde_json::Value = serde_json::from_str(&json).ok()?;
+        for handler in value.get("LSHandlers")?.as_array()? {
+            if handler.get("LSHandlerContentType").and_then(|v| v.as_str()) != Some(MD_UTI) {
+                continue;
+            }
+            for role in ["LSHandlerRoleAll", "LSHandlerRoleViewer", "LSHandlerRoleEditor"] {
+                if let Some(id) = handler.get(role).and_then(|v| v.as_str()) {
+                    if !id.is_empty() && id != "-" {
+                        return Some(id.to_string());
+                    }
+                }
+            }
+        }
+        None
+    }
+
+    /// Does LaunchServices know this bundle at all — i.e. is the app installed where it can be
+    /// picked from *Open With*? The dump is the only public surface; a dev binary run from
+    /// `target/` is registered too, once Finder or `open` has seen it.
+    fn registered() -> bool {
+        run(LSREGISTER, &["-dump"]).is_some_and(|dump| {
+            dump.lines().any(|line| {
+                line.trim()
+                    .strip_prefix("bundle id:")
+                    .is_some_and(|rest| rest.split_whitespace().next() == Some(BUNDLE_ID))
+            })
+        })
+    }
+
+    pub fn status() -> DefaultAppStatus {
+        let choice = user_choice();
+        let is_default = choice.as_deref().is_some_and(|id| id.eq_ignore_ascii_case(BUNDLE_ID));
+        DefaultAppStatus {
+            platform: "macos".into(),
+            registered: registered(),
+            is_default,
+            current: choice.unwrap_or_default(),
+            action: if is_default { "set".into() } else { "dialog".into() },
+            offer: false,
+        }
+    }
+
+    pub fn set_default(path: Option<PathBuf>) -> Result<String> {
+        match path.filter(|p| p.exists()) {
+            // Reveal the document: Get Info (⌘I) → Open with → Change All… is the user's click,
+            // the only route LaunchServices honours.
+            Some(document) => {
+                std::process::Command::new("open")
+                    .arg("-R")
+                    .arg(&document)
+                    .spawn()
+                    .map_err(|e| super::ApiError::io(Path::new("open"), e))?;
+                Ok("dialog".into())
+            }
+            // Nothing to reveal: the frontend's toast explains the Finder route instead.
+            None => Ok("settings".into()),
+        }
     }
 }

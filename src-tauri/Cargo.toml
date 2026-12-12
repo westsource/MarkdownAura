@@ -1,6 +1,6 @@
 [package]
 name = "markdownaura"
-version = "1.8.1"
+version = "1.8.2"
 description = "A small, fast markdown reader with in-place editing and local mermaid, dot, d2, code-highlighting and math rendering"
 authors = ["道荣（黄超）"]
 edition = "2021"
@@ -93,6 +93,14 @@ indexmap = { version = "1.9", features = ["std"] }
 # Reading the per-user file association: which ProgID owns `.md` and whether one of ours launches this
 # exe. Windows will not let a process *write* that choice, so this is read-only by design (defaultapp.rs).
 winreg = "0.52"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+# The macOS titlebar fixes (lib.rs): the drag needs setMovableByWindowBackground on the NSWindow,
+# and the traffic lights are pinned with setFrameOrigin after AppKit's own layout drifts them.
+# Same objc2 versions the tauri stack already resolves — no second copy in the tree.
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", features = ["NSWindow", "NSEvent", "NSApplication", "NSResponder"] }
+objc2-foundation = { version = "0.3", features = ["NSGeometry"] }
 
 [dev-dependencies]
 insta = "1.43"

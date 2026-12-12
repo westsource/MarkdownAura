@@ -269,6 +269,15 @@ pub fn write_file(
     if meta.is_dir() {
         return Err(ApiError::NotText { path: path.display().to_string() });
     }
+    if meta.permissions().readonly() {
+        // The pane refuses to edit a read-only file (SPEC §12); this is the backstop. It has to be
+        // explicit: the atomic replace below renames over the target, and rename needs write on the
+        // *directory*, not the file — on Unix a 0444 file in a writable folder would otherwise save.
+        return Err(ApiError::Refused {
+            path: path.display().to_string(),
+            reason: "the file is read-only".into(),
+        });
+    }
     if eol == "mixed" {
         return Err(ApiError::Refused {
             path: path.display().to_string(),

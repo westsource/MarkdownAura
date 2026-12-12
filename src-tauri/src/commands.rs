@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
 use serde::Serialize;
-use tauri::{AppHandle, Manager, State, WebviewWindow};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 
 use crate::error::{ApiError, Result};
 use crate::watcher::{SelfWrites, WatcherStatus};
@@ -420,7 +420,18 @@ pub async fn reveal_in_explorer(path: PathBuf) -> Result<()> {
                 .map_err(|e| ApiError::io(&path, e))?;
             Ok(())
         }
-        #[cfg(not(windows))]
+        #[cfg(target_os = "macos")]
+        {
+            // `open -R` reveals and selects the file in Finder — the same fact explorer's
+            // `/select,` gives on Windows, not just its parent folder.
+            std::process::Command::new("open")
+                .arg("-R")
+                .arg(&path)
+                .spawn()
+                .map_err(|e| ApiError::io(&path, e))?;
+            Ok(())
+        }
+        #[cfg(all(not(windows), not(target_os = "macos")))]
         {
             let dir = path.parent().unwrap_or(&path).to_path_buf();
             std::process::Command::new("xdg-open")
@@ -481,13 +492,41 @@ pub async fn engine_status() -> Result<Vec<engines::EngineInfo>> {
 // ---------------------------------------------------------------- boot
 
 /// What the window should open on first paint. A command rather than an event so the frontend
-/// cannot miss it by mounting late.
+/// cannot miss it by mounting late. On macOS it also drains the Apple-event buffer: an `Opened`
+/// that arrived before the listener existed is handed over here instead of being lost.
 #[tauri::command]
-pub fn startup_target(state: State<'_, AppState>) -> StartupInfo {
-    let guard = state.startup.lock().expect("startup lock");
-    StartupInfo {
-        path: guard.target.as_ref().map(|p| p.display().to_string()),
+pub fn startup_target(app: AppHandle, state: State<'_, AppState>) -> StartupInfo {
+    let path = state.startup.lock().expect("startup lock").target.as_ref().map(|p| p.display().to_string());
+    #[cfg(target_os = "macos")]
+    {
+        let mut mac = state.mac_open.lock().expect("mac open lock");
+        if !mac.pending.is_empty() {
+            // The argv target wins if both exist; the rest of the buffer goes out as events,
+            // which the listener has mounted by the time it calls this.
+            let mut pending = std::mem::take(&mut mac.pending);
+            let path = path.or_else(|| Some(pending.remove(0).display().to_string()));
+            drop(mac);
+            for p in pending {
+                let _ = app.emit(crate::OPEN_EVENT, p.display().to_string());
+            }
+            return StartupInfo { path };
+        }
     }
+    StartupInfo { path }
+}
+
+/// The frontend's listener for OPEN_EVENT is mounted: from here on `RunEvent::Opened` emits
+/// directly instead of buffering. The command exists on every platform so boot has one path;
+/// only macOS has anything to flip — elsewhere open requests arrive as argv or the
+/// single-instance callback, both of which already run after setup.
+#[tauri::command]
+pub fn frontend_ready(state: State<'_, AppState>) {
+    #[cfg(target_os = "macos")]
+    {
+        state.mac_open.lock().expect("mac open lock").ready = true;
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = state;
 }
 
 /// Record the folder the user opened so `recent` has something to use — for the empty state's
@@ -627,7 +666,9 @@ pub async fn open_log_folder() -> Result<()> {
         let dir = crate::diag::dir();
         #[cfg(windows)]
         let mut command = std::process::Command::new("explorer");
-        #[cfg(not(windows))]
+        #[cfg(target_os = "macos")]
+        let mut command = std::process::Command::new("open");
+        #[cfg(all(not(windows), not(target_os = "macos")))]
         let mut command = std::process::Command::new("xdg-open");
         command.arg(&dir).spawn().map_err(|e| ApiError::io(&dir, e))?;
         Ok(())

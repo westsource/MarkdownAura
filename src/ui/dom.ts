@@ -3,6 +3,7 @@
  * The markup produced here mirrors `design/mockup.js` exactly — same class names, same nesting —
  * because the two share `design/*.css`. Anything invented here would be styled by nothing.
  */
+import { shortcutText } from "../i18n";
 
 export function $<T extends HTMLElement = HTMLElement>(selector: string): T {
   const found = document.querySelector<T>(selector);
@@ -127,7 +128,7 @@ export function showMenu(
       if (typeof item === "string") return `<div class="menu-head">${esc(item)}</div>`;
       actions.push(item.run);
       const disabled = item.disabled ? ' aria-disabled="true"' : "";
-      const shortcut = item.shortcut ? `<kbd>${item.shortcut}</kbd>` : "";
+      const shortcut = item.shortcut ? `<kbd>${esc(shortcutText(item.shortcut))}</kbd>` : "";
       const note = item.note ? `<span class="menu-meta">${esc(item.note)}</span>` : "";
       return `<div class="menu-item"${disabled}><span>${esc(item.label)}</span>${note}${shortcut}</div>`;
     })

@@ -2,7 +2,7 @@
 
 # MarkdownAura
 
-**给 Windows 与 Linux 的一个 Markdown 阅读器——默认只读，按需即可编辑。**
+**给 Windows、Linux 与 macOS 的一个 Markdown 阅读器——默认只读，按需即可编辑。**
 
 ![MarkdownAura：预览视图里的一篇文档，左侧资源管理器、右侧大纲、底部状态栏](assets/readme-preview.png)
 
@@ -52,7 +52,7 @@
 | 区域 | 能力 |
 |---|---|
 | 资源管理器 | 打开文件夹；宽度可拖（180–640px）；**只列 md** 开关（默认开）；文件名筛选（脚部漏斗按需展开）；目录始终显示；忽略的目录：`.` 开头、`node_modules`、`target`、`dist`；底部显示 `正在监视 N 个文件` |
-| 打开方式 | Windows 安装包与 Linux deb 会把本应用注册进 Markdown 文件的**打开方式列表**，文件管理器的"用……打开"会把路径传进来；把本应用设为**默认**是读者的选择、任何进程都不该替他做——Windows 保护这项设置，所以安装后首次启动会询问一次（弹出"打开方式"对话框），Linux 则在设置面板里用 `xdg-mime` 完成；AppImage 在未与桌面集成前没有 desktop 文件，此时它会明说而不是静默失败；第二次启动转交给已打开的窗口，而不是再开一个 |
+| 打开方式 | Windows 安装包、Linux deb 与 macOS `.app` 都会把本应用注册进 Markdown 文件的**打开方式列表**，文件管理器的"用……打开"会把路径传进来；把本应用设为**默认**是读者的选择、任何进程都不该替他做——Windows 保护这项设置，所以安装后首次启动会询问一次（弹出"打开方式"对话框），Linux 在设置面板里用 `xdg-mime` 完成，macOS 则在 Finder 中显示该文档，由用户在"显示简介 → 打开方式 → 全部更改…"里完成；AppImage 在未与桌面集成前没有 desktop 文件，此时它会明说而不是静默失败；第二次启动（macOS 上是 Finder 打开）转交给已打开的窗口，而不是再开一个 |
 | 标签页 | 单击树中文件开"预览标签"（斜体），双击固定；`⋯` 列出全部标签；`ctrl W` 或中键关闭；右键菜单可关闭 / 关闭其它 / 关闭右侧 / 全部关闭、复制路径、在资源管理器中显示 |
 | 视图 | 预览 / 分屏 / 源码；分屏可拖分隔条；分屏两窗格同步滚动，位置按标签页保存 |
 | 实时重载 | 屏幕上的文件就是盘上的文件：别的程序改动文件会把文档重新读一遍——你正在看的标签页立刻重渲染，后台标签页留一个琥珀色圆点直到你切过去，文件已删除的标签页加删除线、上一次渲染仍可读 |
@@ -69,7 +69,7 @@
 | 帮助 | `F1` 快捷键表，以及每个引擎一张图语法卡片 |
 | 关于 | 版本、作者、许可证、三个图表引擎与编辑器各自的许可证（界面上标出的另有体积）、数据目录（可直接打开）、日志目录（可直接打开——其中的文件本身就是报告）、项目主页链接，以及 **检查更新** 一行。这一行在启动时也会自行运行：取一份很小的清单（一个版本号与一个下载地址），发现更新的版本时状态栏会长出一枚提示，点它即打开本面板——两种情况都不会发送任何关于你的信息 |
 | 设置（覆盖层，非第二个窗口） | 主题 / 语言 / 字号 / 阅读宽度 / 数学公式 / 减少动效 / 默认应用 / 渲染缓存大小与清空 / 日志级别与日志目录 —— 每一行都真的能改 |
-| 数据 | Windows 下是 `%APPDATA%\MarkdownAura\session.json`，Linux 下是 `~/.config/MarkdownAura\session.json`，原子写入（崩溃不丢上一次会话）；阅读轨迹在旁边有自己的文件（`reading-trail.json`）——会话写入是去抖的，而一个只增的列表没有理由住在里面；渲染缓存按 SVG 字节计，可一键清空；运行日志是 `%LOCALAPPDATA%\MarkdownAura\logs`（Linux 为 `$XDG_STATE_HOME/MarkdownAura/logs`）下 1 MB 的滚动文件（`app.log` 加三个轮转，共 4 MB），每次 panic 都在 `crash/` 下留一份自包含报告，目录本身可配置 |
+| 数据 | Windows 下是 `%APPDATA%\MarkdownAura\session.json`，macOS 下是 `~/Library/Application Support/MarkdownAura/session.json`，Linux 下是 `~/.config/MarkdownAura/session.json`，原子写入（崩溃不丢上一次会话）；阅读轨迹在旁边有自己的文件（`reading-trail.json`）——会话写入是去抖的，而一个只增的列表没有理由住在里面；渲染缓存按 SVG 字节计，可一键清空；运行日志是 `%LOCALAPPDATA%\MarkdownAura\logs`（macOS 为 `~/Library/Logs/MarkdownAura`，Linux 为 `$XDG_STATE_HOME/MarkdownAura/logs`）下 1 MB 的滚动文件（`app.log` 加三个轮转，共 4 MB），每次 panic 都在 `crash/` 下留一份自包含报告，目录本身可配置 |
 
 原始 HTML 只放行一小段固定标签（`details`、`summary`、`kbd`、`sub`、`sup`、`br`、`hr`），其余一律丢弃——文档里写什么都不会影响应用界面。
 
@@ -111,14 +111,15 @@
 - **免安装版（zip，Windows x64）**：`MarkdownAura-<version>-windows-x64-portable.zip` 里是 `markdownaura.exe` 与它需要的 `WebView2Loader.dll`。解压到任意位置双击 exe 即可（只拷 exe 无法启动）。不再提供单文件版——0.1.2 起移除，因为承载它的那个壳等于自带一套升级逻辑，却换不来 zip 做不到的事。
 - **安装版（Windows x64）**：`MarkdownAura_<version>_windows-x64-setup.exe`。安装向导含许可页，并把 `LICENSE` 与 `THIRD-PARTY.md` 放进安装目录。它同时也是升级通道：存在更新版本时状态栏会出现一枚提示，点它打开关于面板，其中的 **检查更新** 会从 GitHub release 下载下一个已签名的安装包并运行。免安装版这样升级后会变成正式安装；想保持免安装，就到 release 页手动下载新的 zip。
 - **Linux（x86-64）**：`MarkdownAura_<version>_linux-amd64.deb` 用 `sudo apt install ./MarkdownAura_<version>_linux-amd64.deb` 安装，依赖会自动带上 WebKitGTK 4.1；`MarkdownAura_<version>_linux-amd64.AppImage` 不需要预装任何东西——工具链装在它自己里面，这也正是两者体积差的来源。deb 会把本应用注册为 Markdown 文件的打开方式；AppImage 需要先与桌面集成。deb 装的那份归包管理器升级，AppImage 则是应用内更新时被替换的那个产物。
-- **系统要求**：Windows 10 / 11（x64）+ WebView2 Runtime（Win11 与装了 Edge 的 Win10 已自带）；Linux（x86-64），deb 需要 WebKitGTK 4.1，AppImage 无需预装。
+- **macOS（Apple Silicon 与 Intel）**：`MarkdownAura_<version>_macos-aarch64.dmg` / `MarkdownAura_<version>_macos-x64.dmg`——打开 dmg 把应用拖进 Applications 即可。WebView 用系统自带的 WKWebView，无需额外安装运行时。`.app` 声明了 Markdown 文档类型，Finder 的"打开方式"会列出本应用；应用内更新用下一版已签名的 `.app.tar.gz` 替换 `.app`。构建以 Developer ID 签名；在 release 完成公证之前，首次启动需右键 →"打开"绕过 Gatekeeper 询问。
+- **系统要求**：Windows 10 / 11（x64）+ WebView2 Runtime（Win11 与装了 Edge 的 Win10 已自带）；Linux（x86-64），deb 需要 WebKitGTK 4.1，AppImage 无需预装；macOS 10.15+（WKWebView 随系统自带）。
 - **体积**（1.7.0）：免安装 zip 13.4 MB；安装包 13.1 MB；deb 13.8 MB；AppImage 89.1 MB（内含 WebKitGTK）。
 
 ---
 
 ## 从源码构建
 
-前置：Node 22+、目标为 `x86_64-pc-windows-gnu` 的 Rust 工具链、WebView2 Runtime。GNU 构建依赖 `tools/unpack-binutils.mjs` 的 binutils 垫片与 `tools/rc-preprocessor.rs` 的 `gcc` 替身——动工具链前先读 `design/IMPL.md` §1。Linux 侧：Node 22+、Rust 工具链，以及 WebKitGTK 4.1 / GTK 3 开发包（`libwebkit2gtk-4.1-dev`、`libgtk-3-dev`、`librsvg2-dev`、`libssl-dev`）；`npx tauri build --bundles deb,appimage` 一次产出两个产物。
+前置：Node 22+、目标为 `x86_64-pc-windows-gnu` 的 Rust 工具链、WebView2 Runtime。GNU 构建依赖 `tools/unpack-binutils.mjs` 的 binutils 垫片与 `tools/rc-preprocessor.rs` 的 `gcc` 替身——动工具链前先读 `design/IMPL.md` §1。Linux 侧：Node 22+、Rust 工具链，以及 WebKitGTK 4.1 / GTK 3 开发包（`libwebkit2gtk-4.1-dev`、`libgtk-3-dev`、`librsvg2-dev`、`libssl-dev`）；`npx tauri build --bundles deb,appimage` 一次产出两个产物。macOS 侧：Node 22+、装有 `aarch64-apple-darwin` / `x86_64-apple-darwin` 目标的 Rust 工具链与 Xcode 命令行工具；`npx tauri build --bundles app,dmg` 产出 `.app` 与 dmg（加 `--target universal-apple-darwin` 可出一个双架构通用二进制）。签名用 `APPLE_SIGNING_IDENTITY`（钥匙串里的 Developer ID Application 身份）；公证另需 `APPLE_ID`、`APPLE_PASSWORD`（app 专用密码）与 `APPLE_TEAM_ID`。
 
 ```bash
 npm install

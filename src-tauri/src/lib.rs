@@ -43,6 +43,19 @@ pub struct StartupInfo {
 
 pub struct AppState {
     pub startup: Mutex<Startup>,
+    /// macOS only. `RunEvent::Opened` can arrive before the frontend mounts its listener (the
+    /// launch-time Apple event), so paths are buffered until the frontend calls `frontend_ready`;
+    /// after that they go straight out as OPEN_EVENT. `startup_target` also drains the buffer,
+    /// which covers an event that lands between boot's listener mount and its ready call.
+    #[cfg(target_os = "macos")]
+    pub mac_open: Mutex<MacOpen>,
+}
+
+#[cfg(target_os = "macos")]
+#[derive(Default)]
+pub struct MacOpen {
+    pub ready: bool,
+    pub pending: Vec<PathBuf>,
 }
 
 /// The watcher is optional on purpose: if it cannot be created the app should still read
@@ -113,6 +126,8 @@ pub fn run() {
     builder
         .manage(AppState {
             startup: Mutex::new(startup),
+            #[cfg(target_os = "macos")]
+            mac_open: Mutex::new(MacOpen::default()),
         })
         .manage(WatcherState(Mutex::new(None)))
         .manage(SelfWrites::default())
@@ -138,6 +153,20 @@ pub fn run() {
                 .center()
                 .resizable(true)
                 .decorations(false);
+            // macOS keeps the native traffic lights: Overlay draws them over our own titlebar,
+            // which reserves their room in CSS (`html.platform-mac`, main.ts) and hides the
+            // hand-drawn min/max/close buttons. The inset is the gap above the 16px buttons:
+            // (38 - 16) / 2 = 11 puts their centre on the bar's midline (y=19), level with the
+            // mark and the tab text. hidden_title drops the native title text, which would
+            // paint over the tab strip.
+            #[cfg(target_os = "macos")]
+            {
+                window = window
+                    .decorations(true)
+                    .hidden_title(true)
+                    .title_bar_style(tauri::TitleBarStyle::Overlay)
+                    .traffic_light_position(tauri::LogicalPosition::new(13.0, 11.0));
+            }
             // `drag_and_drop` is a Windows-only builder method — tauri gates it `#[cfg(windows)]`,
             // and it is a different switch from `disable_drag_drop_handler`. Elsewhere the handler
             // is what decides whether the WebView sees HTML5 drop events, and it is on by default,
@@ -147,6 +176,9 @@ pub fn run() {
                 window = window.drag_and_drop(true);
             }
 
+            // WebView2-only: WKWebView and WebKitGTK have no browser-args surface, so the
+            // variable is a Windows escape hatch and is ignored elsewhere rather than misapplied.
+            #[cfg(windows)]
             if let Ok(args) = std::env::var("MARKDOWNAURA_BROWSER_ARGS") {
                 crate::diag_info!("app", "applying MARKDOWNAURA_BROWSER_ARGS", {"args": args});
                 // Debug builds keep the stderr mirror: the console is the fast feedback loop there.
@@ -154,7 +186,54 @@ pub fn run() {
                 eprintln!("MarkdownAura: applying MARKDOWNAURA_BROWSER_ARGS: {args}");
                 window = window.additional_browser_args(&args);
             }
-            window.build()?;
+
+            let window = window.build()?;
+
+            // Titlebar drag on macOS: the JS `data-tauri-drag-region` path goes through an async
+            // IPC, and by the time `start_dragging` runs on the main thread the original mousedown
+            // is no longer NSApp.currentEvent — performWindowDragWithEvent then has nothing to
+            // track. tao's NSWindow subclass starts the drag synchronously inside sendEvent when
+            // movableByWindowBackground is set; the frontend's titlebar mousedown handler
+            // (main.ts) calls startDragging while the event is still current, and this flag lets
+            // the window itself honour it.
+            #[cfg(target_os = "macos")]
+            {
+                let ns_window = window.ns_window()? as *mut objc2_app_kit::NSWindow;
+                unsafe { (*ns_window).setMovableByWindowBackground(true) };
+
+                // The builder's traffic_light_position inset is re-applied by tao/wry on redraw,
+                // but AppKit re-lays the titlebar container on resize and the buttons drift back
+                // to the top (measured: centre y=9 instead of 19). Pin them after every resize —
+                // and once now. The button's superview is the NSTitlebarView, whose coordinates
+                // are bottom-up: centre on the bar's midline (19 from top of the 38px bar) means
+                // origin.y = container_h - 19 - button_h/2. x keeps AppKit's own spacing.
+                unsafe fn pin_traffic_lights(win: &objc2_app_kit::NSWindow) {
+                    for kind in [
+                        objc2_app_kit::NSWindowButton::CloseButton,
+                        objc2_app_kit::NSWindowButton::MiniaturizeButton,
+                        objc2_app_kit::NSWindowButton::ZoomButton,
+                    ] {
+                        if let Some(button) = win.standardWindowButton(kind) {
+                            let frame = button.frame();
+                            let container_h = button
+                                .superview()
+                                .map(|v| v.frame().size.height)
+                                .unwrap_or(38.0);
+                            let y = container_h - 19.0 - frame.size.height / 2.0;
+                            button.setFrameOrigin(objc2_foundation::NSPoint::new(frame.origin.x, y));
+                        }
+                    }
+                }
+                unsafe { pin_traffic_lights(&*ns_window) };
+                let resize_win = window.clone();
+                window.on_window_event(move |event| {
+                    if matches!(event, tauri::WindowEvent::Resized(_) | tauri::WindowEvent::ScaleFactorChanged { .. }) {
+                        if let Ok(ptr) = resize_win.ns_window() {
+                            unsafe { pin_traffic_lights(&*(ptr as *mut objc2_app_kit::NSWindow)) };
+                        }
+                    }
+                });
+            }
 
             let handle = app.handle().clone();
             let watcher = match FsWatcher::new(handle) {
@@ -206,10 +285,47 @@ pub fn run() {
             commands::set_log_dir,
             commands::diag_status,
             commands::open_log_folder,
+            commands::frontend_ready,
         ])
         .build(tauri::generate_context!())
         .expect("MarkdownAura failed to start")
-        .run(|_app, event| match event {
+        .run(|app, event| match event {
+            // Finder hands documents over as Apple events, not argv: this is the macOS half of
+            // "Open with MarkdownAura", and it arrives both at launch and while running. Each
+            // file:// URL becomes the same OPEN_EVENT a second instance's argv produces.
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Opened { urls } => {
+                let app_state = app.state::<AppState>();
+                let mut state = app_state.mac_open.lock().expect("mac open lock");
+                for url in urls {
+                    if url.scheme() != "file" {
+                        continue;
+                    }
+                    if let Ok(path) = url.to_file_path() {
+                        crate::diag_info!("app", "open event", {"path": path.display().to_string(), "ready": state.ready});
+                        if state.ready {
+                            let _ = app.emit(OPEN_EVENT, path.display().to_string());
+                        } else {
+                            state.pending.push(path);
+                        }
+                    }
+                }
+                drop(state);
+                if let Some(window) = app.get_webview_window("main") {
+                    let _ = window.set_focus();
+                }
+            }
+            // Dock click with no visible window: bring the existing one back rather than doing
+            // nothing — the window is the app here, there is no second surface to show.
+            #[cfg(target_os = "macos")]
+            tauri::RunEvent::Reopen { has_visible_windows, .. } => {
+                if !has_visible_windows {
+                    if let Some(window) = app.get_webview_window("main") {
+                        let _ = window.show();
+                        let _ = window.set_focus();
+                    }
+                }
+            }
             // `code` is `None` when the window's close button asked and `Some` when the exit was
             // programmatic (a relaunch), which is the one fact that separates the two in the log.
             tauri::RunEvent::ExitRequested { code, .. } => {

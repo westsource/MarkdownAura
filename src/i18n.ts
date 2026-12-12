@@ -292,6 +292,8 @@ const en = {
   "toast.defaultAppSet": "MarkdownAura is now the default .md app",
   "toast.defaultAppDialog": "pick MarkdownAura in the dialog and tick \u201calways\u201d",
   "toast.defaultAppSettings": "the Windows settings page is open — pick MarkdownAura there",
+  "toast.defaultAppDialogMac": "the document is revealed in Finder — press ⌘I, pick MarkdownAura under Open with, then Change All…",
+  "toast.defaultAppSettingsMac": "open a .md in Finder, press ⌘I, pick MarkdownAura under Open with, then Change All…",
   "toast.defaultAppFailed": "could not change the default app",
   "toast.defaultAppOffer": "MarkdownAura is not your default .md app — Settings has a row for it",
 
@@ -589,6 +591,8 @@ const zh: Record<Key, string> = {
   "toast.defaultAppSet": "MarkdownAura 现在是默认的 .md 应用",
   "toast.defaultAppDialog": "在对话框里选 MarkdownAura，并勾上\u201c始终\u201d",
   "toast.defaultAppSettings": "已打开 Windows 设置页，在那里选 MarkdownAura",
+  "toast.defaultAppDialogMac": "已在 Finder 中显示该文档——按 ⌘I，在\u201c打开方式\u201d里选 MarkdownAura，再点\u201c全部更改…\u201d",
+  "toast.defaultAppSettingsMac": "在 Finder 中打开一个 .md，按 ⌘I，在\u201c打开方式\u201d里选 MarkdownAura，再点\u201c全部更改…\u201d",
   "toast.defaultAppFailed": "未能更改默认应用",
   "toast.defaultAppOffer": "MarkdownAura 还不是你的默认 .md 应用——设置里有对应一行",
 
@@ -651,9 +655,26 @@ function interpolate(text: string, params?: Params): string {
   );
 }
 
+/** Shortcut copy is written once, in `ctrl shift alt` words (the dispatcher's own vocabulary).
+ *  On macOS the primary modifier is ⌘ and the convention is glyphs, so the words are rewritten
+ *  at display time — one place, every tooltip, menu chip and help row. The key bindings
+ *  themselves are unchanged: main.ts already maps the primary modifier to metaKey there. */
+const MAC_MODIFIERS: Array<[RegExp, string]> = [
+  [/\bctrl\b/gi, "⌘"],
+  [/\bshift\b/gi, "⇧"],
+  [/\balt\b/gi, "⌥"],
+];
+
+export function shortcutText(text: string): string {
+  if (!/^mac/i.test(navigator.platform)) return text;
+  let out = text;
+  for (const [re, glyph] of MAC_MODIFIERS) out = out.replace(re, glyph);
+  return out.replace(/⌘ ⇧ /g, "⇧⌘").replace(/⌘ ⌥ /g, "⌥⌘").replace(/⌘ (?=\S)/g, "⌘");
+}
+
 export function t(key: Key, params?: Params): string {
   const text = CATALOGUES[active][key] ?? CATALOGUES.en[key] ?? key;
-  return interpolate(text, params);
+  return shortcutText(interpolate(text, params));
 }
 
 /** Locale-aware number formatting, so `1480342` groups the way the active language expects.

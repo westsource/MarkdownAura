@@ -85,12 +85,15 @@ impl SelfWrites {
 
 /// The key two sides have to agree on: `save_doc` gets the tab's path, the watcher reports what
 /// notify joined onto the watched root. `fs_ops::absolute` is the app's one rule for making those
-/// comparable; the rest mirrors `normalizePath` in `state.ts`, because on Windows those two strings
-/// can differ in case and separator and still name one file.
+/// comparable; the rest mirrors `normalizePath` in `state.ts`: Windows folds case and separator,
+/// macOS folds case only (APFS is case-insensitive by default, and a backslash there is an ordinary
+/// filename character), Linux folds nothing.
 fn key(path: &Path) -> String {
     let text = fs_ops::absolute(path).display().to_string();
     if cfg!(windows) {
         text.replace('\\', "/").to_lowercase()
+    } else if cfg!(target_os = "macos") {
+        text.to_lowercase()
     } else {
         text
     }
@@ -399,7 +402,7 @@ mod tests {
 
     /// The two strings that have to meet: `save_doc`'s tab path and what notify joined onto the
     /// watched root. On Windows they can differ in case and separator and still name one file;
-    /// elsewhere that difference is two different files and must stay two.
+    /// on macOS in case alone; on Linux neither difference may fold — there they are two files.
     #[test]
     fn the_key_folds_what_windows_does_not_distinguish() {
         let written = PathBuf::from("C:\\Users\\reader\\Notes\\Doc.md");
@@ -410,5 +413,18 @@ mod tests {
         } else {
             assert_ne!(key(&written), key(&reported));
         }
+    }
+
+    /// macOS: case folds, separators do not — a backslash is a legal filename character there.
+    #[test]
+    fn the_key_folds_case_but_not_separators_on_macos() {
+        if !cfg!(target_os = "macos") {
+            return;
+        }
+        let written = PathBuf::from("/Users/reader/Notes/Doc.md");
+        let reported = PathBuf::from("/users/reader/notes/doc.md");
+        assert_eq!(key(&written), key(&reported));
+        let backslash = PathBuf::from("/Users/reader/Notes\\Doc.md");
+        assert_ne!(key(&written), key(&backslash));
     }
 }

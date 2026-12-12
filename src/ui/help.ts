@@ -9,7 +9,7 @@
  * reasonably expect to have to install.
  */
 import type { Key } from "../i18n";
-import { t } from "../i18n";
+import { shortcutText, t } from "../i18n";
 import { $, esc } from "./dom";
 
 export interface KeyEntry {
@@ -92,7 +92,7 @@ function render(): void {
     ([group, headKey]) =>
       `<div class="section-head">${t(headKey)}</div><div class="keys">` +
       KEYMAP.filter((entry) => entry.group === group)
-        .map((entry) => `<kbd>${esc(entry.keys)}</kbd><span>${esc(t(entry.label))}</span>`)
+        .map((entry) => `<kbd>${esc(shortcutText(entry.keys))}</kbd><span>${esc(t(entry.label))}</span>`)
         .join("") +
       `</div>`,
   ).join("");

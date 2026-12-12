@@ -180,8 +180,17 @@ impl Default for Session {
     }
 }
 
-/// `%APPDATA%/MarkdownAura` on Windows, `~/.config/MarkdownAura` elsewhere.
+/// `%APPDATA%/MarkdownAura` on Windows, `~/Library/Application Support/MarkdownAura` on macOS,
+/// `~/.config/MarkdownAura` on Linux. `std` + env only: this runs before any `Manager` exists.
 pub fn data_dir() -> PathBuf {
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(home) = std::env::var_os("HOME") {
+            return PathBuf::from(home)
+                .join("Library/Application Support")
+                .join("MarkdownAura");
+        }
+    }
     let base = std::env::var_os("APPDATA")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".config")))

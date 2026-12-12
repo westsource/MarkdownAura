@@ -541,7 +541,13 @@ fn platform_default_dir() -> PathBuf {
             return PathBuf::from(base).join("MarkdownAura").join("logs");
         }
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        if let Some(home) = std::env::var_os("HOME") {
+            return PathBuf::from(home).join("Library/Logs/MarkdownAura");
+        }
+    }
+    #[cfg(all(not(windows), not(target_os = "macos")))]
     {
         if let Some(base) = std::env::var_os("XDG_STATE_HOME") {
             return PathBuf::from(base).join("MarkdownAura").join("logs");

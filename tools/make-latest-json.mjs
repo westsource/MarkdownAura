@@ -152,6 +152,44 @@ if (!fs.existsSync(appImagePath) && !fs.existsSync(debPath)) {
   console.log("linux: no deb or AppImage here, nothing to stage for it");
 }
 
+// ---------------------------------------------------------------- macOS
+
+/* The updater replaces the `.app` from the signed `.app.tar.gz` (`createUpdaterArtifacts` signs
+ * it); the dmg is published for people to install, not an update path. A `--target` build lands
+ * under `target/<triple>/release/bundle/macos`, a host build under `target/release/bundle/macos`;
+ * a universal build's one artifact serves both updater keys. The manifest key is the updater's
+ * own spelling: `darwin-aarch64` / `darwin-x86_64`. */
+const macRoots = [
+  path.join(root, "src-tauri", "target", "aarch64-apple-darwin", "release", "bundle", "macos"),
+  path.join(root, "src-tauri", "target", "x86_64-apple-darwin", "release", "bundle", "macos"),
+  path.join(root, "src-tauri", "target", "universal-apple-darwin", "release", "bundle", "macos"),
+  path.join(bundleDir, "macos"),
+];
+let macStaged = false;
+for (const macBundle of macRoots) {
+  if (!fs.existsSync(macBundle)) continue;
+  const word = macBundle.includes("universal-apple-darwin") ? "universal"
+    : macBundle.includes("x86_64-apple-darwin") ? "x64"
+    : macBundle.includes("aarch64-apple-darwin") ? "aarch64"
+    : process.arch === "arm64" ? "aarch64" : "x64";
+  const appTar = path.join(macBundle, "MarkdownAura.app.tar.gz");
+  const dmg = path.join(macBundle, `MarkdownAura_${version}_${word}.dmg`);
+  if (fs.existsSync(appTar) && fs.existsSync(`${appTar}.sig`)) {
+    const keysFor = word === "universal" ? ["darwin-aarch64", "darwin-x86_64"]
+      : word === "aarch64" ? ["darwin-aarch64"] : ["darwin-x86_64"];
+    const tarName = `MarkdownAura_${version}_macos-${word}.app.tar.gz`;
+    for (const k of keysFor) platforms[k] = { signature: sigOf(appTar), url: urlOf(tarName) };
+    stage(appTar, tarName);
+    stage(`${appTar}.sig`, `${tarName}.sig`);
+    macStaged = true;
+  }
+  if (fs.existsSync(dmg)) {
+    stage(dmg, `MarkdownAura_${version}_macos-${word}.dmg`);
+    macStaged = true;
+  }
+}
+if (!macStaged) console.log("macos: no .app.tar.gz or dmg here, nothing to stage for it");
+
 stage(path.join(root, "LICENSE"));
 stage(path.join(root, "THIRD-PARTY.md"));
 
@@ -227,10 +265,11 @@ console.log(`latest-cn.json -> ${path.relative(root, cnManifestPath)} (derived, 
 // ---------------------------------------------------------------- Gitee
 
 /* The upload set is *derived* from the CN manifest, not a sweep of var/release/: only the files the
- * CN manifest's platforms.*.url actually reference (the two installers) plus latest-cn.json itself
- * get pushed to Gitee. Kept lean because Gitee caps a single attachment per file, and latest.json /
- * LICENSE / THIRD-PARTY.md / zip / .sig have no business on the CN mirror (the .sig travels inside
- * latest-cn.json, whose signature field is verified by the client). */
+ * CN manifest's platforms.*.url actually reference (the updater artifacts — NSIS installer,
+ * AppImage, macOS .app.tar.gz) plus latest-cn.json itself get pushed to Gitee. Kept lean because
+ * Gitee caps a single attachment per file, and latest.json / LICENSE / THIRD-PARTY.md / zip / dmg /
+ * .sig have no business on the CN mirror (the .sig travels inside latest-cn.json, whose signature
+ * field is verified by the client). */
 const giteeUploadFiles = () => {
   const names = new Set([path.basename(cnManifestPath)]);
   for (const p of Object.values(manifestCn.platforms)) names.add(p.url.split("/").pop());

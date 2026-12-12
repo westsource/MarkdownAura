@@ -340,15 +340,17 @@ function wireControls(): void {
 
   maybe$<HTMLButtonElement>("#setDefaultApp")?.addEventListener("click", (event) => {
     event.stopPropagation();
-    // The open document is what the Windows *Open with* dialog acts on; Linux ignores it.
+    // The open document is what the Windows *Open with* dialog and the macOS Finder reveal act
+    // on; Linux ignores it. The toast follows the platform, not just the outcome word.
     const path = state.tabs[state.activeTab]?.file ?? null;
     void setDefaultApp(path)
       .then((outcome) => {
+        const mac = defaultApp?.platform === "macos";
         toast(
           outcome === "dialog"
-            ? t("toast.defaultAppDialog")
+            ? t(mac ? "toast.defaultAppDialogMac" : "toast.defaultAppDialog")
             : outcome === "settings"
-              ? t("toast.defaultAppSettings")
+              ? t(mac ? "toast.defaultAppSettingsMac" : "toast.defaultAppSettings")
               : t("toast.defaultAppSet"),
           "ok",
         );

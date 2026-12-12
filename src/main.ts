@@ -1183,7 +1183,7 @@ async function restoreSession(): Promise<void> {
 
 // ---------------------------------------------------------------- keyboard
 
-const isMac = navigator.platform.toLowerCase().includes("mac");
+export const isMac = navigator.platform.toLowerCase().includes("mac");
 
 function wireKeyboard(): void {
   document.addEventListener("keydown", (event) => {
@@ -1353,6 +1353,9 @@ async function boot(): Promise<void> {
   applyTheme();
   applyLayout();
   doc.setView("preview");
+  // The platform class drives the macOS titlebar inset (traffic lights) and hides the hand-drawn
+  // window buttons there; CSS keys off it rather than a media query, which cannot know the OS.
+  if (isMac) document.documentElement.classList.add("platform-mac");
 
   window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => {
     if (state.theme === "system") applyTheme();
@@ -1576,6 +1579,22 @@ async function boot(): Promise<void> {
   $("#winMax").addEventListener("click", () => void win.toggleMaximize());
   $("#winClose").addEventListener("click", () => void win.close());
 
+  /* macOS titlebar drag: Tauri's own drag-region script invokes start_dragging over the async
+     IPC, and by then the mousedown is no longer the app's current event — the drag never starts.
+     Calling startDragging from our own mousedown handler keeps the event current; the window's
+     movableByWindowBackground flag (lib.rs) lets tao honour it. Only the bar's own surface drags:
+     buttons, tabs and inputs keep their clicks, exactly like the drag-region script's rule. */
+  if (isMac) {
+    const titlebar = document.querySelector<HTMLElement>(".titlebar");
+    titlebar?.addEventListener("mousedown", (event) => {
+      if (event.button !== 0 || event.detail !== 1) return;
+      const target = event.target as HTMLElement;
+      if (target.closest("button, .tab, input, a, select, textarea, [role='tab']")) return;
+      event.preventDefault();
+      void win.startDragging();
+    });
+  }
+
   /* Quitting with unsaved work asks first (SPEC §12) — the same sheet, because a buffer that is not in
      the file is the same problem wherever it is about to be lost. The titlebar's ×, the taskbar and
      Alt+F4 all end up here. */
@@ -1710,6 +1729,9 @@ async function boot(): Promise<void> {
   });
 
   await ipc.onOpenRequest((path) => void openPath(path));
+  // The listener is mounted: from here on Finder's open events go straight to it (macOS buffers
+  // until this call; startup_target below drains anything that arrived before the mount).
+  await ipc.frontendReady();
 
   // Drag & drop. With `dragDropEnabled` the WebView fires no HTML5 drop events at all (IMPL §8),
   // so the drop zone highlight cannot be a CSS state — it is driven by these core events. The

@@ -328,6 +328,9 @@ export const sessionSave = (session: Session) => call<void>("session_save", { se
 
 export const engineStatus = () => call<EngineInfo[]>("engine_status");
 export const startupTarget = () => call<StartupInfo>("startup_target");
+/** macOS only: tells Rust the OPEN_EVENT listener is mounted, so Finder open events emit directly
+ *  instead of buffering. A no-op command elsewhere — the invoke is still made, so boot has one path. */
+export const frontendReady = () => call<void>("frontend_ready");
 export const noteRecent = (entry: string) => call<string[]>("note_recent", { entry });
 
 // ---------------------------------------------------------------- the reading trail
