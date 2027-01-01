@@ -154,6 +154,12 @@ npm run notices        # 依据真实依赖树重新生成 THIRD-PARTY.md
 
 ---
 
+## 贡献者
+
+所有帮助过 MarkdownAura 的人都在 [`CONTRIBUTORS.md`](CONTRIBUTORS.md) 里——其中特别感谢 [@laok775](https://github.com/laok775)：他在 PR #2 中给出了 `\(…\)` 行内公式支持的原型，该功能随 1.8.3 发布。
+
+---
+
 ## 许可证
 
 本项目为 MIT，见 [`LICENSE`](LICENSE)。第三方组件与许可证见 [`THIRD-PARTY.md`](THIRD-PARTY.md)，由 `npm run notices` 依据构建实际解析到的依赖生成。
