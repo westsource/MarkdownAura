@@ -112,7 +112,7 @@
 - **免安装版（zip，Windows x64）**：`MarkdownAura-<version>-windows-x64-portable.zip` 里是 `markdownaura.exe` 与它需要的 `WebView2Loader.dll`。解压到任意位置双击 exe 即可（只拷 exe 无法启动）。不再提供单文件版——0.1.2 起移除，因为承载它的那个壳等于自带一套升级逻辑，却换不来 zip 做不到的事。
 - **安装版（Windows x64）**：`MarkdownAura_<version>_windows-x64-setup.exe`。安装向导含许可页，并把 `LICENSE` 与 `THIRD-PARTY.md` 放进安装目录。它同时也是升级通道：存在更新版本时状态栏会出现一枚提示，点它打开关于面板，其中的 **检查更新** 会从 GitHub release 下载下一个已签名的安装包并运行。免安装版这样升级后会变成正式安装；想保持免安装，就到 release 页手动下载新的 zip。
 - **Linux（x86-64）**：`MarkdownAura_<version>_linux-amd64.deb` 用 `sudo apt install ./MarkdownAura_<version>_linux-amd64.deb` 安装，依赖会自动带上 WebKitGTK 4.1；`MarkdownAura_<version>_linux-amd64.AppImage` 不需要预装任何东西——工具链装在它自己里面，这也正是两者体积差的来源。deb 会把本应用注册为 Markdown 文件的打开方式；AppImage 需要先与桌面集成。deb 装的那份归包管理器升级，AppImage 则是应用内更新时被替换的那个产物。
-- **macOS（Apple Silicon 与 Intel）**：`MarkdownAura_<version>_macos-aarch64.dmg` / `MarkdownAura_<version>_macos-x64.dmg`——打开 dmg 把应用拖进 Applications 即可。WebView 用系统自带的 WKWebView，无需额外安装运行时。`.app` 声明了 Markdown 文档类型，Finder 的"打开方式"会列出本应用；应用内更新用下一版已签名的 `.app.tar.gz` 替换 `.app`。构建以 Developer ID 签名；在 release 完成公证之前，首次启动需右键 →"打开"绕过 Gatekeeper 询问。
+- **macOS（Apple Silicon 与 Intel）**：`MarkdownAura_<version>_macos-universal.dmg` 是 Apple Silicon 与 Intel 都能跑的通用二进制；`MarkdownAura_<version>_macos-aarch64.dmg` 只含 Apple Silicon 构建——打开 dmg 把应用拖进 Applications 即可。WebView 用系统自带的 WKWebView，无需额外安装运行时。`.app` 声明了 Markdown 文档类型，Finder 的"打开方式"会列出本应用；应用内更新用下一版已签名的 `.app.tar.gz` 替换 `.app`。构建以 Developer ID 签名；在 release 完成公证之前，首次启动需右键 →"打开"绕过 Gatekeeper 询问。
 - **系统要求**：Windows 10 / 11（x64）+ WebView2 Runtime（Win11 与装了 Edge 的 Win10 已自带）；Linux（x86-64），deb 需要 WebKitGTK 4.1，AppImage 无需预装；macOS 10.15+（WKWebView 随系统自带）。
 - **体积**（1.7.0）：免安装 zip 13.4 MB；安装包 13.1 MB；deb 13.8 MB；AppImage 89.1 MB（内含 WebKitGTK）。
 
