@@ -32,8 +32,13 @@ const tagArg = args.indexOf("--tag");
 const notesArg = args.indexOf("--notes");
 const version = readJson(path.join(root, "package.json")).version;
 const tag = tagArg >= 0 ? args[tagArg + 1] : `v${version}`;
-const notes = notesArg >= 0 ? args[notesArg + 1] : "";
 const releaseDir = path.join(root, "var", "release");
+/* Without --notes the release body comes from the staged manifest, so the release page and the
+ * updater's "what's new" cannot disagree. */
+const manifestNotes = fs.existsSync(path.join(releaseDir, "latest.json"))
+  ? readJson(path.join(releaseDir, "latest.json")).notes || ""
+  : "";
+const notes = notesArg >= 0 ? args[notesArg + 1] : manifestNotes;
 
 const assets = fs.existsSync(releaseDir)
   ? fs.readdirSync(releaseDir).sort()
@@ -69,7 +74,11 @@ if (publish) {
 }
 
 async function ensureDraft() {
-  const existing = await apiOrNull(`/repos/${OWNER}/${NAME}/releases/tags/${tag}`);
+  /* Drafts are invisible to `releases/tags/<tag>` (404), so the two-phase flow — draft uploads,
+   * then the same command with --publish — used to create a second draft and leave the first as an
+   * orphan. The list endpoint includes drafts; matching on tag_name finds the draft we uploaded. */
+  const list = await apiOrNull(`/repos/${OWNER}/${NAME}/releases?per_page=100`);
+  const existing = (Array.isArray(list) ? list : []).find((r) => r.tag_name === tag);
   if (existing) {
     console.log(`github: release ${tag} exists (id ${existing.id}, draft=${existing.draft})`);
     return existing;
