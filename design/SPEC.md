@@ -1274,6 +1274,15 @@ find their document rewritten by a setting they never asked for. `pulldown-cmark
 refuses the two adjacent-`$` forms that produce the classic false positives; it is the
 remaining freedom that the switch is for.
 
+- **`\(…\)` is inline math inside plain text.** LaTeX writes inline formulas that way, but
+  CommonMark reads `\(` as an escaped parenthesis and never hands the parser a delimiter. With
+  math on, a `\(…\)` pair inside one run of plain text becomes one inline formula carrying the
+  source verbatim (so `\( -20^{\circ}C \)` renders like `$-20^{\circ}C$`). The candidate must
+  look like TeX — a control word (`\circ`, `\mathrm`), a superscript, or a braced subscript —
+  otherwise it goes back as the escaped parentheses it parses as today (`\(note\)`,
+  `\(file_name\)`, `C:\work…`). A pair never crosses a line, markup, a code span, a link,
+  image alt text, a code block, or a footnote reference; a bare variable or a formula that
+  contains markup is still `$x$` / `$…$`.
 - **`$$` is display math only when it has its paragraph to itself.** `text $$a=1$$ text` renders
   inline instead: `.katex-display` is a centred block, and a centred block in the middle of a
   sentence breaks the paragraph around it (pandoc's rule; `marktext` demotes the same way). The

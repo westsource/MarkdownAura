@@ -14,7 +14,7 @@
 //! The HTML *shape* is a contract shared with `design/prose.css` and `design/components.css`,
 //! and no compiler checks it. The tests at the bottom of this module are the guard.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::ops::Range;
 
 use pulldown_cmark::{html, CodeBlockKind, CowStr, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
@@ -112,6 +112,177 @@ fn options(math: bool) -> Options {
         base | Options::ENABLE_MATH
     } else {
         base
+    }
+}
+
+/// Whether a `\(…\)` candidate reads as TeX rather than as prose whose parentheses were escaped.
+///
+/// With math on, `\(note\)` in a sentence or a Windows path must keep rendering as the literal
+/// parentheses CommonMark says they are. A TeX control word (`\circ`, `\mathrm`), a superscript
+/// (`^2`) or a braced subscript (`a_{1}`) is what tells a formula apart; a bare variable or a
+/// plain expression stays the business of `$…$`. The drive letter is checked first because
+/// `C:\work` carries a `\w` that would otherwise pass as a control word.
+fn looks_like_tex(tex: &str) -> bool {
+    if matches!(tex.as_bytes(), [drive, b':', b'\\', ..] if drive.is_ascii_alphabetic()) {
+        return false;
+    }
+    let mut bytes = tex.bytes().peekable();
+    while let Some(byte) = bytes.next() {
+        match byte {
+            // Consume the escaped character too: neither `\^` nor `\\` is a marker by itself.
+            b'\\' => {
+                if bytes.next().is_some_and(|next| next.is_ascii_alphabetic()) {
+                    return true;
+                }
+            }
+            b'^' if bytes.peek().is_some_and(|next| !next.is_ascii_whitespace()) => return true,
+            b'_' if bytes.peek() == Some(&b'{') => return true,
+            _ => {}
+        }
+    }
+    false
+}
+
+/// One open `\(` candidate: where its content starts in the body, and the text events held since
+/// the delimiter so a non-TeX or unclosed candidate can be handed back exactly as parsed.
+struct OpenTex<'a> {
+    content_start: usize,
+    held: Vec<(Event<'a>, Range<usize>)>,
+}
+
+/// Rewrites `\(…\)` into `Event::InlineMath` while the math setting is on.
+///
+/// LaTeX writes inline math as `\(…\)`, but `\(` is a CommonMark backslash escape: the parser
+/// emits plain `Text` starting at the `(` and `ENABLE_MATH` never sees a delimiter. This pass
+/// wraps the parser's offset iterator and, for a pair inside one run of consecutive `Text` events,
+/// emits the *source* slice as `InlineMath` — the parser strips every backslash escape from
+/// `Text`, and KaTeX needs them (`\circ`, `\,`, `\{`).
+///
+/// The pair never crosses anything else: a line break, emphasis, a code span, a link, a footnote
+/// reference or a block boundary is a non-`Text` event and abandons the candidate, and text inside
+/// a code block or an image's alt attribute never opens one. A candidate that does not
+/// [`looks_like_tex`] goes back untouched, so `\(note\)` still reads `(note)`.
+struct InlineTex<'a, I> {
+    inner: I,
+    body: &'a str,
+    enabled: bool,
+    literal_depth: usize,
+    open: Option<OpenTex<'a>>,
+    queued: VecDeque<(Event<'a>, Range<usize>)>,
+}
+
+impl<'a, I> InlineTex<'a, I>
+where
+    I: Iterator<Item = (Event<'a>, Range<usize>)>,
+{
+    fn new(inner: I, body: &'a str, enabled: bool) -> Self {
+        Self {
+            inner,
+            body,
+            enabled,
+            literal_depth: 0,
+            open: None,
+            queued: VecDeque::new(),
+        }
+    }
+}
+
+impl<'a, I> Iterator for InlineTex<'a, I>
+where
+    I: Iterator<Item = (Event<'a>, Range<usize>)>,
+{
+    type Item = (Event<'a>, Range<usize>);
+
+    fn next(&mut self) -> Option<Self::Item> {
+        loop {
+            if let Some(item) = self.queued.pop_front() {
+                return Some(item);
+            }
+            let body = self.body;
+            let Some((event, range)) = self.inner.next() else {
+                // An unclosed candidate at the end of the document goes back as parsed.
+                if let Some(open) = self.open.take() {
+                    self.queued.extend(open.held);
+                    continue;
+                }
+                return None;
+            };
+
+            if !self.enabled {
+                return Some((event, range));
+            }
+
+            // Literal regions: a code block emits its body as `Text`, and image alt text is
+            // written into an attribute — TeX delimiters there are content, not math.
+            match &event {
+                Event::Start(Tag::Image { .. } | Tag::CodeBlock(_)) => self.literal_depth += 1,
+                Event::End(TagEnd::Image | TagEnd::CodeBlock) => {
+                    self.literal_depth = self.literal_depth.saturating_sub(1);
+                }
+                _ => {}
+            }
+
+            // pulldown-cmark's range for an escaped character starts at the character itself,
+            // so the backslash that made it an escape is the byte just before the range.
+            let escaped = range.start > 0 && body.as_bytes()[range.start - 1] == b'\\';
+            let (starts_open, starts_close) = match &event {
+                Event::Text(text) if self.literal_depth == 0 => (
+                    escaped && text.starts_with('('),
+                    escaped && text.starts_with(')'),
+                ),
+                _ => (false, false),
+            };
+
+            if self.open.is_some() {
+                if starts_close {
+                    let open = self.open.take().expect("open is Some");
+                    let content_end = range.start - 1;
+                    let tex = body
+                        .get(open.content_start..content_end)
+                        .unwrap_or("")
+                        .trim();
+                    if looks_like_tex(tex) {
+                        self.queued
+                            .push_back((Event::InlineMath(CowStr::Borrowed(tex)), range.clone()));
+                        // Whatever followed the closing `)` in the same text event is text.
+                        let rest = match event {
+                            Event::Text(CowStr::Borrowed(text)) => CowStr::Borrowed(&text[1..]),
+                            Event::Text(text) => CowStr::from(text[1..].to_string()),
+                            _ => unreachable!("starts_close implies a Text event"),
+                        };
+                        if !rest.is_empty() {
+                            self.queued.push_back((Event::Text(rest), range));
+                        }
+                    } else {
+                        // Not TeX after all: hand the pair back exactly as parsed.
+                        self.queued.extend(open.held);
+                        self.queued.push_back((event, range));
+                    }
+                    continue;
+                }
+                if matches!(event, Event::Text(_)) {
+                    if let Some(open) = self.open.as_mut() {
+                        open.held.push((event, range));
+                    }
+                    continue;
+                }
+                // A non-Text event ends the candidate: emit the held text, then the event.
+                if let Some(open) = self.open.take() {
+                    self.queued.extend(open.held);
+                }
+                self.queued.push_back((event, range));
+                continue;
+            }
+
+            if starts_open {
+                self.open = Some(OpenTex {
+                    content_start: range.start + 1,
+                    held: vec![(event, range)],
+                });
+                continue;
+            }
+            return Some((event, range));
+        }
     }
 }
 
@@ -386,7 +557,7 @@ pub fn render(src: &str) -> RenderedDoc {
 /// leaves the destination byte-for-byte as parsed, which is the only safe default: a `data:` URI or
 /// a remote URL must not be rewritten into a local path.
 ///
-/// `math` enables `$…$` / `$$…$$` (SPEC §10). See `options` for why it is a parameter.
+/// `math` enables `$…$` / `$$…$$` and `\(…\)` (SPEC §10). See `options` for why it is a parameter.
 pub fn render_with(src: &str, image: ImageResolver<'_>, math: bool) -> RenderedDoc {
     let (frontmatter, body_start) = split_frontmatter(src);
     let body = src.get(body_start..).unwrap_or("");
@@ -411,7 +582,12 @@ pub fn render_with(src: &str, image: ImageResolver<'_>, math: bool) -> RenderedD
     let mut paragraph_has_other_content = false;
     let mut display_math_candidates: Vec<usize> = Vec::new();
 
-    for (event, range) in Parser::new_ext(body, options(math)).into_offset_iter() {
+    let events = InlineTex::new(
+        Parser::new_ext(body, options(math)).into_offset_iter(),
+        body,
+        math,
+    );
+    for (event, range) in events {
         let at = |r: &Range<usize>| lines.line_of(body_start + r.start);
 
         // Only `source` is written here; the rest of the tuple is read when the block closes.
@@ -822,6 +998,79 @@ mod tests {
         let sentence = render_with("text $$a = 1$$ text\n", &|_| None, true);
         assert!(sentence.html.contains("math math-inline"), "{}", sentence.html);
         assert!(!sentence.html.contains("math-display"), "{}", sentence.html);
+    }
+
+    #[test]
+    fn paren_tex_renders_like_dollar_math_when_math_is_on() {
+        let source = r"低温 \( -20^{\circ}C \) 和 \(100\mathrm{mm}\)，\(x^2\) 与 \(a_{1}\)。";
+        let dollars = r"低温 $-20^{\circ}C$ 和 $100\mathrm{mm}$，$x^2$ 与 $a_{1}$。";
+        assert_eq!(
+            render_with(source, &|_| None, true).html,
+            render_with(dollars, &|_| None, true).html
+        );
+        // The parser's Text would have eaten every escape; KaTeX needs the source verbatim.
+        let escapes = render_with(r"\(\frac{x}{2}\,\{a\}\)", &|_| None, true);
+        assert!(escapes.html.contains(r#">\frac{x}{2}\,\{a\}</span>"#), "{}", escapes.html);
+        // With the setting off, `\(` is still CommonMark's escaped parenthesis.
+        assert_eq!(
+            render(source).html.trim(),
+            r"<p>低温 ( -20^{\circ}C ) 和 (100\mathrm{mm})，(x^2) 与 (a_{1})。</p>"
+        );
+    }
+
+    #[test]
+    fn paren_tex_leaves_prose_and_non_tex_parentheses_alone() {
+        for source in [
+            r"\(说明\) (x^2) \(a_b\) \(a\^b\) \(\\alpha\)",
+            r"\(C:\work\notes\) \(file_name\) \(\) \[x^2\]",
+            r"\\(x^2\\) \\(x^2\) \(x^2\\) \(missing^2",
+            r"\(x^2 *emphasis* y\) \(x^2 [text](url) y\)",
+            r"[link](file\(x^2\).md) ![\(x^2\)](img)",
+            r"`\(x^2\)`",
+            "    \\(x^2\\)\n",
+            "```tex\n\\(x^2\\)\n```",
+            "\\(x^2\n+ y\\)",
+        ] {
+            assert_eq!(
+                render_with(source, &|_| None, true).html,
+                render(source).html,
+                "{source}"
+            );
+        }
+    }
+
+    #[test]
+    fn paren_tex_stays_inside_one_text_run_and_keeps_surrounding_text() {
+        let doc = render_with(r"a\(x^2\)b\(y_{2}\)c", &|_| None, true);
+        assert_eq!(doc.html.matches("math-inline").count(), 2, "{}", doc.html);
+        assert!(doc.html.contains(">a<span"), "{}", doc.html);
+        assert!(doc.html.contains(">b<span"), "{}", doc.html);
+        assert!(doc.html.contains(">c</p>"), "{}", doc.html);
+
+        // `\)` after the closing delimiter of a finished pair is an ordinary escaped paren.
+        let trailing = render_with(r"\(x^2\)\)", &|_| None, true);
+        assert_eq!(trailing.html.matches("math-inline").count(), 1, "{}", trailing.html);
+        assert!(trailing.html.contains(")</p>"), "{}", trailing.html);
+    }
+
+    #[test]
+    fn paren_tex_works_in_headings_and_footnotes_but_not_inside_diagrams() {
+        let source = "```mermaid\nA-->B\n```\n\n# 标题 \\(x^2\\) 后文\n\n\\(\\alpha\\) 和 \\(x_{2}\\)[^1]\n\n[^1]: 注 \\(a_{1}\\) 尾\n";
+        let doc = render_with(source, &|_| None, true);
+        assert_eq!(doc.diagrams.len(), 1);
+        assert_eq!(doc.headings[0].text, render_with("# 标题 $x^2$ 后文\n", &|_| None, true).headings[0].text);
+        assert_eq!(doc.html.matches("math-inline").count(), 4, "{}", doc.html);
+        assert!(doc.html.contains("<section class=\"footnotes\">"), "{}", doc.html);
+    }
+
+    #[test]
+    fn paren_tex_does_not_reparse_dollar_math() {
+        let source = "$\\(x^2\\)$ and \\(x^2\\)\n\n$$\n\\(x^2\\)\n$$";
+        let dollars = "$\\(x^2\\)$ and $x^2$\n\n$$\n\\(x^2\\)\n$$";
+        assert_eq!(
+            render_with(source, &|_| None, true).html,
+            render_with(dollars, &|_| None, true).html
+        );
     }
 
     #[test]
